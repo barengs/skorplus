@@ -3,130 +3,26 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import { LandingNav, getCachedLandingData } from '../Landing/LandingPage';
+import { LandingNav } from '../Landing/LandingPage';
 import Logo from '../../atoms/Logo';
 import Button from '../../atoms/Button';
 import Badge from '../../atoms/Badge';
 import CbtLimitModal from '../../molecules/CbtLimitModal';
 import ReviewModal from '../../molecules/ReviewModal';
 
-const PROGRAM_DETAIL_CACHE_PREFIX = 'skorpluss_program_detail_v1_';
-const programDetailMemoryCache = new Map();
-
-function getCachedProgramDetail(slug) {
-  if (!slug) return null;
-  if (programDetailMemoryCache.has(slug)) {
-    return programDetailMemoryCache.get(slug);
-  }
-  try {
-    const raw = sessionStorage.getItem(`${PROGRAM_DETAIL_CACHE_PREFIX}${slug}`);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.program) {
-        programDetailMemoryCache.set(slug, parsed);
-        return parsed;
-      }
-    }
-  } catch (_) {
-    // Ignore storage read errors
-  }
-  return null;
-}
-
-function setCachedProgramDetail(slug, payload) {
-  if (!slug || !payload?.program) return;
-  programDetailMemoryCache.set(slug, payload);
-  try {
-    sessionStorage.setItem(`${PROGRAM_DETAIL_CACHE_PREFIX}${slug}`, JSON.stringify(payload));
-  } catch (_) {
-    // Ignore storage quota errors
-  }
-}
-
-function getInitialProgramFromLandingCache(slug) {
-  const cachedLanding = getCachedLandingData();
-  const programsList = cachedLanding?.programs;
-  if (!programsList || programsList.length === 0 || !slug) return null;
-
-  const normalized = String(slug).toLowerCase();
-  const cleanNormalized = normalized.replace(/^program-/, '');
-
-  const matched = programsList.find((p) => {
-    const pSlug = String(p.slug || '').toLowerCase();
-    const pName = String(p.name || '').toLowerCase();
-    return (
-      pSlug === normalized ||
-      pSlug === cleanNormalized ||
-      String(p.id) === String(slug) ||
-      pName === cleanNormalized ||
-      pName === normalized.replace(/-/g, ' ')
-    );
-  });
-
-  if (!matched) return null;
-
-  const rawCourses = matched.originalData?.courses || [];
-  const quickLearningPath = rawCourses.map((c, idx) => ({
-    step_number: idx + 1,
-    phase: `Langkah ${idx + 1} • ${c.category || 'Materi Kursus'}`,
-    title: c.title,
-    course_id: c.id,
-    course_slug: c.slug,
-    category: c.category,
-    instructor: c.display_instructor,
-    thumbnail: c.thumbnail,
-    duration: 'Materi Terstruktur',
-    badge: 'Materi Inti',
-    modules: [],
-  }));
-
-  return {
-    program: {
-      id: matched.id,
-      name: matched.name,
-      slug: matched.slug,
-      description: matched.description,
-      price: matched.price,
-      strike_price: matched.strike_price || null,
-      savings_label: matched.savings_label || null,
-      price_period: matched.price_period || '/paket',
-      features: matched.features || [],
-      cbt_quota: matched.cbt_quota,
-      is_popular: matched.is_popular,
-      icon: matched.icon,
-      rating: Number(matched.originalData?.rating || 0),
-      total_reviews: Number(matched.originalData?.total_reviews || 0),
-      learning_path: quickLearningPath,
-    },
-    courses: rawCourses,
-    all_programs: programsList.map((p) => ({
-      id: p.id,
-      name: p.name,
-      slug: p.slug,
-      price: p.price,
-      price_period: p.price_period || '/paket',
-      features: p.features || [],
-      icon: p.icon || '📦',
-    })),
-    user_cbt_usage: null,
-  };
-}
-
 export default function ProgramDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { token, user } = useSelector((s) => s.auth);
 
-  const initialSnapshot = getCachedProgramDetail(slug) || getInitialProgramFromLandingCache(slug);
-
-  const [program, setProgram] = useState(() => initialSnapshot?.program || null);
-  const [courses, setCourses] = useState(() => initialSnapshot?.courses || []);
-  const [allPrograms, setAllPrograms] = useState(() => initialSnapshot?.all_programs || []);
-  const [loading, setLoading] = useState(() => !initialSnapshot?.program);
+  const [program, setProgram] = useState(null);
+  const [courses, setCourses] = useState([]);
+  const [allPrograms, setAllPrograms] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('courses_path'); // 'courses_path' | 'strategic_roadmap'
   const [expandedModules, setExpandedModules] = useState({});
   const [activeFaq, setActiveFaq] = useState(null);
-  const [userCbtUsage, setUserCbtUsage] = useState(() => initialSnapshot?.user_cbt_usage || null);
+  const [userCbtUsage, setUserCbtUsage] = useState(null);
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [reviews, setReviews] = useState([]);
   const [userReview, setUserReview] = useState(null);
@@ -161,42 +57,17 @@ export default function ProgramDetailPage() {
   };
 
   useEffect(() => {
-    let active = true;
-    const cached = getCachedProgramDetail(slug) || getInitialProgramFromLandingCache(slug);
-
-    if (cached?.program) {
-      setProgram(cached.program);
-      setCourses(cached.courses || []);
-      setAllPrograms(cached.all_programs || []);
-      setUserCbtUsage(cached.user_cbt_usage || null);
-      setLoading(false);
-    } else {
-      setProgram(null);
-      setCourses([]);
-      setAllPrograms([]);
-      setUserCbtUsage(null);
-      setLoading(true);
-    }
-
-    fetchProgramReviews(slug);
-    fetchProgramDetail(cached?.program ? true : false, () => active);
+    fetchProgramDetail();
     window.scrollTo(0, 0);
-
-    return () => {
-      active = false;
-    };
   }, [slug]);
 
-  const fetchProgramDetail = async (hasInitialData = false, isActive = () => true) => {
+  const fetchProgramDetail = async () => {
     try {
-      if (!hasInitialData) {
-        setLoading(true);
-      }
+      setLoading(true);
+      fetchProgramReviews(slug);
       const resDetail = await axios.get(`/api/programs/${slug}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
-
-      if (!isActive()) return;
 
       const data = resDetail.data;
       setProgram((prev) => ({
@@ -207,16 +78,11 @@ export default function ProgramDetailPage() {
       setCourses(data.courses || []);
       setAllPrograms(data.all_programs || []);
       setUserCbtUsage(data.user_cbt_usage || null);
-      setCachedProgramDetail(slug, data);
     } catch (err) {
       console.error('Failed to load program detail:', err);
-      if (!hasInitialData && isActive()) {
-        toast.error('Gagal memuat detail program');
-      }
+      toast.error('Gagal memuat detail program');
     } finally {
-      if (isActive()) {
-        setLoading(false);
-      }
+      setLoading(false);
     }
   };
 
@@ -295,12 +161,6 @@ export default function ProgramDetailPage() {
   }
 
   const learningPath = program.learning_path || [];
-  const hasCustomDescription = Boolean(
-    program.description && program.description.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim()
-  );
-  const heroTitle = /paket|program|skorpluss/i.test(program.name || '')
-    ? program.name
-    : `Program ${program.name} SkorPluss`;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-blue-500 selection:text-white transition-colors duration-200">
@@ -342,12 +202,12 @@ export default function ProgramDetailPage() {
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
-                {heroTitle}
+                Program {program.name} SkorPluss
               </h1>
 
-              {hasCustomDescription ? (
+              {program.description && program.description.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim() ? (
                 <div
-                  className="text-slate-200 text-sm sm:text-base leading-relaxed max-w-2xl space-y-2.5 [&_p]:mb-2.5 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                  className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl space-y-2.5 [&_p]:mb-2.5 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
                   dangerouslySetInnerHTML={{ __html: program.description }}
                 />
               ) : (
@@ -368,20 +228,10 @@ export default function ProgramDetailPage() {
                 <span className="text-xs text-slate-300">Program Terverifikasi</span>
               </div>
 
-              <div className="flex flex-wrap items-baseline gap-2.5 pt-2">
+              <div className="flex flex-wrap items-baseline gap-2 pt-2">
                 <span className="text-3xl sm:text-4xl font-black text-white">{program.price}</span>
-                {program.strike_price && (
-                  <span className="text-lg sm:text-xl text-slate-400 line-through">
-                    {program.strike_price}
-                  </span>
-                )}
                 <span className="text-slate-400 text-sm">{program.price_period || '/bulan'}</span>
-                {program.savings_label && (
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-red-500/20 text-red-300 border border-red-500/30">
-                    {program.savings_label}
-                  </span>
-                )}
-                <span className="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span className="ml-3 text-xs font-semibold px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                   Akses Penuh Semua Fasilitas
                 </span>
               </div>

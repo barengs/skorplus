@@ -78,19 +78,11 @@ class LandingController extends Controller
             $testimonials = Testimonial::where('is_active', true)->orderBy('sort_order')->get();
         }
 
-        $learningPackages = LearningPackage::with(['courses' => function ($q): void {
-            $q->select('courses.id', 'courses.title', 'courses.slug', 'courses.category', 'courses.thumbnail', 'courses.rating', 'courses.total_reviews', 'courses.program_id', 'courses.instructor_id', 'courses.instructor_name', 'courses.program_name')
-                ->where('is_active', true)
-                ->orderBy('sort_order');
-        }])
+        $learningPackages = LearningPackage::with(['courses' => function ($q) {
+            $q->where('is_active', true)->orderBy('sort_order');
+        }, 'exams'])
             ->where('is_published', true)
             ->get();
-
-        $programs = Program::with(['courses' => function ($q): void {
-            $q->select('id', 'program_id', 'title', 'slug', 'category', 'thumbnail', 'rating', 'total_reviews', 'instructor_id', 'instructor_name', 'program_name')
-                ->where('is_active', true)
-                ->orderBy('sort_order');
-        }])->where('is_active', true)->orderBy('sort_order')->get()->each->setAppends([]);
 
         return response()->json([
             'hero' => LandingHero::where('is_active', true)->latest()->first(),
@@ -99,7 +91,9 @@ class LandingController extends Controller
             'features' => Feature::where('is_active', true)->orderBy('sort_order')->get(),
             'testimonials' => $testimonials,
             'learning_packages' => $learningPackages,
-            'programs' => $programs,
+            'programs' => Program::with(['courses' => function ($q) {
+                $q->where('is_active', true)->orderBy('sort_order');
+            }])->where('is_active', true)->orderBy('sort_order')->get(),
         ]);
     }
 
@@ -159,32 +153,21 @@ class LandingController extends Controller
             $pkg->load(['courses' => $courseEagerLoad]);
 
             $allPackages = LearningPackage::where('is_published', true)->get()->map(function ($p) {
-                $priceVal = (float) $p->price;
-                $discountVal = (float) ($p->discount_price ?? 0);
-                $hasStrike = $discountVal > 0 && $discountVal !== $priceVal;
-                $finalVal = $hasStrike ? min($priceVal, $discountVal) : $priceVal;
-                $strikeVal = $hasStrike ? max($priceVal, $discountVal) : null;
+                $hasDiscount = $p->discount_price && $p->discount_price < $p->price;
 
                 return [
                     'id' => $p->id,
                     'name' => $p->name,
                     'slug' => $p->slug,
-                    'price' => 'Rp '.number_format($finalVal, 0, ',', '.'),
-                    'strike_price' => $strikeVal !== null ? 'Rp '.number_format($strikeVal, 0, ',', '.') : null,
+                    'price' => 'Rp '.number_format($hasDiscount ? $p->discount_price : $p->price, 0, ',', '.'),
                     'price_period' => '/paket',
                     'features' => $p->features ?? [],
                     'icon' => '📦',
                 ];
             });
 
-            $priceVal = (float) $pkg->price;
-            $discountVal = (float) ($pkg->discount_price ?? 0);
-            $hasStrike = $discountVal > 0 && $discountVal !== $priceVal;
-            $finalVal = $hasStrike ? min($priceVal, $discountVal) : $priceVal;
-            $strikeVal = $hasStrike ? max($priceVal, $discountVal) : null;
-            $displayPrice = 'Rp '.number_format($finalVal, 0, ',', '.');
-            $strikePrice = $strikeVal !== null ? 'Rp '.number_format($strikeVal, 0, ',', '.') : null;
-            $savingsLabel = $strikeVal !== null ? 'Hemat Rp '.number_format($strikeVal - $finalVal, 0, ',', '.') : null;
+            $hasDiscount = $pkg->discount_price && $pkg->discount_price < $pkg->price;
+            $displayPrice = 'Rp '.number_format($hasDiscount ? $pkg->discount_price : $pkg->price, 0, ',', '.');
 
             $user = auth('api')->user();
             $userCbtUsage = $user ? $pkg->getCbtUsageForUser($user) : null;
@@ -195,8 +178,6 @@ class LandingController extends Controller
                 'slug' => $pkg->slug,
                 'description' => $pkg->description,
                 'price' => $displayPrice,
-                'strike_price' => $strikePrice,
-                'savings_label' => $savingsLabel,
                 'price_period' => '/paket',
                 'features' => $pkg->features ?? [],
                 'color' => 'from-blue-700 to-violet-700',

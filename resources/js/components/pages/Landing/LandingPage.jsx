@@ -31,139 +31,14 @@ function PromoCountdown({ seconds }) {
   );
 }
 
-// ── Landing Data Cache & Prefetch ─────────────────────────────────────────────
-const LANDING_CACHE_KEY = 'skorpluss_landing_cache_v1';
-let landingMemoryCache = null;
-let landingInflightPromise = null;
-let globalPromoCache = null;
-
-function transformLandingPayload(landingData) {
-  if (!landingData) return null;
-
-  const pkgs =
-    landingData.learning_packages && landingData.learning_packages.length > 0
-      ? landingData.learning_packages
-      : null;
-
-  const colors = [
-    'from-blue-600 to-violet-700',
-    'from-emerald-600 to-teal-700',
-    'from-amber-500 to-orange-700',
-    'from-violet-600 to-pink-700',
-    'from-indigo-600 to-cyan-700',
-  ];
-  const icons = ['🚀', '📖', '📚', '🏆', '🎯'];
-
-  let programsData = [];
-
-  if (pkgs && pkgs.length > 0) {
-    programsData = pkgs.map((pkg, idx) => {
-      const priceVal = Number(pkg.price || 0);
-      const discountVal = Number(pkg.discount_price || 0);
-      const hasStrike = discountVal > 0 && discountVal !== priceVal;
-      const finalVal = hasStrike ? Math.min(priceVal, discountVal) : priceVal;
-      const strikeVal = hasStrike ? Math.max(priceVal, discountVal) : null;
-      let parsedFeatures = [];
-      if (Array.isArray(pkg.features)) {
-        parsedFeatures = pkg.features;
-      } else if (pkg.features) {
-        try {
-          parsedFeatures = JSON.parse(pkg.features);
-        } catch (_) {
-          parsedFeatures = [];
-        }
-      }
-
-      return {
-        id: pkg.id,
-        name: pkg.name,
-        slug: pkg.slug || String(pkg.name).toLowerCase().replace(/\s+/g, '-'),
-        icon: icons[idx % icons.length],
-        color: colors[idx % colors.length],
-        price: formatRupiah(finalVal),
-        strike_price: strikeVal !== null ? formatRupiah(strikeVal) : null,
-        savings_label: strikeVal !== null ? `Hemat ${formatRupiah(strikeVal - finalVal)}` : null,
-        price_period: '/paket',
-        description: pkg.description,
-        features: parsedFeatures,
-        is_popular: idx === 0,
-        is_active: pkg.is_published,
-        cbt_quota: pkg.cbt_quota,
-        courses_count: pkg.courses?.length || 0,
-        thumbnail: pkg.thumbnail,
-        originalData: pkg,
-        is_learning_package: true,
-      };
-    });
-  } else if (landingData.programs && landingData.programs.length > 0) {
-    programsData = landingData.programs.map((p) => ({
-      ...p,
-      slug: p.slug || String(p.name).toLowerCase().replace(/\s+/g, '-'),
-      originalData: p,
-    }));
-  }
-
-  return {
-    ...landingData,
-    programs: programsData,
-  };
-}
-
-export function getCachedLandingData() {
-  if (landingMemoryCache) return landingMemoryCache;
-  try {
-    const raw = sessionStorage.getItem(LANDING_CACHE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        landingMemoryCache = parsed;
-        if (parsed.promo) globalPromoCache = parsed.promo;
-        return parsed;
-      }
-    }
-  } catch (_) {
-    // Ignore storage access/parse errors
-  }
-  return null;
-}
-
-export function fetchAndCacheLandingData() {
-  if (landingInflightPromise) return landingInflightPromise;
-
-  landingInflightPromise = axios
-    .get('/api/landing')
-    .then((res) => {
-      const transformed = transformLandingPayload(res.data);
-      if (transformed) {
-        landingMemoryCache = transformed;
-        if (transformed.promo) {
-          globalPromoCache = transformed.promo;
-        }
-        try {
-          sessionStorage.setItem(LANDING_CACHE_KEY, JSON.stringify(transformed));
-        } catch (_) {
-          // Ignore quota exceeded
-        }
-      }
-      return transformed;
-    })
-    .finally(() => {
-      landingInflightPromise = null;
-    });
-
-  return landingInflightPromise;
-}
-
-export function prefetchLandingData() {
-  if (getCachedLandingData()) return;
-  fetchAndCacheLandingData().catch(() => {});
-}
-
 // ── Navbar ────────────────────────────────────────────────────────────────────
+let globalPromoCache = null;
+let landingMemoryCache = null;
+
 export function LandingNav({ promo: propPromo }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [promo, setPromo] = useState(() => propPromo || globalPromoCache || getCachedLandingData()?.promo || null);
+  const [promo, setPromo] = useState(propPromo || globalPromoCache);
   const location = useLocation();
   const isHomePage = location.pathname === '/';
 
@@ -180,11 +55,12 @@ export function LandingNav({ promo: propPromo }) {
       globalPromoCache = propPromo;
       setPromo(propPromo);
     } else if (!globalPromoCache) {
-      fetchAndCacheLandingData()
-        .then((cached) => {
-          if (cached?.promo) {
-            globalPromoCache = cached.promo;
-            setPromo(cached.promo);
+      axios
+        .get('/api/landing')
+        .then((res) => {
+          if (res.data?.promo) {
+            globalPromoCache = res.data.promo;
+            setPromo(res.data.promo);
           }
         })
         .catch(() => {});
@@ -387,9 +263,9 @@ const DEFAULT_FAQS = [
 
 // ── Main Landing Page ─────────────────────────────────────────────────────────
 export default function LandingPage() {
-  const settings = useSelector((s) => s.auth.settings) || { app_name: 'SkorPluss', tagline: '' };
-  const [data, setData] = useState(() => getCachedLandingData());
-  const [loading, setLoading] = useState(() => !getCachedLandingData());
+  const [data, setData] = useState(() => landingMemoryCache?.data || null);
+  const [settings, setSettings] = useState(() => landingMemoryCache?.settings || { app_name: 'SkorPluss', tagline: '' });
+  const [loading, setLoading] = useState(() => !landingMemoryCache?.data);
   const [openFaqIndex, setOpenFaqIndex] = useState(-1);
   const { token } = useSelector((s) => s.auth);
   const location = useLocation();
@@ -443,28 +319,89 @@ export default function LandingPage() {
   }, [data?.programs]);
 
   useEffect(() => {
-    document.title = settings?.app_name || 'SkorPluss';
-  }, [settings?.app_name]);
+    Promise.all([
+      axios.get('/api/landing'),
+      axios.get('/api/settings'),
+      axios.get('/api/learning-packages')
+    ])
+      .then(([resLanding, resSettings, resPackages]) => {
+        const landingData = resLanding.data;
+        
+        // Priority: Use Learning Packages from Manajemen Paket (/admin/learning-packages)
+        const pkgs = (resPackages.data && resPackages.data.length > 0)
+          ? resPackages.data
+          : (landingData.learning_packages && landingData.learning_packages.length > 0)
+            ? landingData.learning_packages
+            : null;
 
-  useEffect(() => {
-    let active = true;
-    fetchAndCacheLandingData()
-      .then((transformed) => {
-        if (!active) return;
-        if (transformed) {
-          setData(transformed);
+        const colors = [
+          'from-blue-600 to-violet-700',
+          'from-emerald-600 to-teal-700',
+          'from-amber-500 to-orange-700',
+          'from-violet-600 to-pink-700',
+          'from-indigo-600 to-cyan-700',
+        ];
+        const icons = ['🚀', '📖', '📚', '🏆', '🎯'];
+
+        let programsData = [];
+
+        if (pkgs && pkgs.length > 0) {
+          programsData = pkgs.map((pkg, idx) => {
+            const hasDiscount = pkg.discount_price && Number(pkg.discount_price) < Number(pkg.price);
+            return {
+              id: pkg.id,
+              name: pkg.name,
+              slug: pkg.slug || String(pkg.name).toLowerCase().replace(/\s+/g, '-'),
+              icon: icons[idx % icons.length],
+              color: colors[idx % colors.length],
+              price: hasDiscount ? formatRupiah(pkg.discount_price) : formatRupiah(pkg.price),
+              strike_price: hasDiscount ? formatRupiah(pkg.price) : null,
+              price_period: '/paket',
+              description: pkg.description,
+              features: Array.isArray(pkg.features) ? pkg.features : (pkg.features ? JSON.parse(pkg.features) : []),
+              is_popular: idx === 0,
+              is_active: pkg.is_published,
+              cbt_quota: pkg.cbt_quota,
+              courses_count: pkg.courses?.length || 0,
+              thumbnail: pkg.thumbnail,
+              originalData: pkg,
+              is_learning_package: true,
+            };
+          });
+        } else if (landingData.programs && landingData.programs.length > 0) {
+          programsData = landingData.programs.map((p) => ({
+            ...p,
+            slug: p.slug || String(p.name).toLowerCase().replace(/\s+/g, '-'),
+            originalData: p,
+          }));
         }
+        
+        const nextData = {
+          ...landingData,
+          programs: programsData,
+        };
+        landingMemoryCache = { data: nextData, settings: resSettings.data };
+        setData(nextData);
+        setSettings(resSettings.data);
+        document.title = resSettings.data.app_name || 'SkorPluss';
         setLoading(false);
       })
       .catch((err) => {
         console.error('Failed to load landing data:', err);
-        if (active) setLoading(false);
+        setLoading(false);
       });
-
-    return () => {
-      active = false;
-    };
   }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-slate-600 dark:text-slate-400">Memuat...</p>
+        </div>
+      </div>
+    );
+  }
 
   const { hero, promo, stats, features, testimonials, programs } = data || {};
 
@@ -559,7 +496,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──PROGRAMS ── */}
-      {(loading || (programs && programs.length > 0)) && (
+      {programs && programs.length > 0 && (
         <section id="program" className="pt-4 pb-24 px-6 scroll-mt-20">
           <div className="max-w-6xl mx-auto">
             <div className="text-center mb-14">
@@ -568,25 +505,6 @@ export default function LandingPage() {
               <p className="text-slate-600 dark:text-slate-400 max-w-xl mx-auto">Semua paket sudah termasuk akses CBT, forum tutor, dan dashboard analitik. Upgrade kapan saja.</p>
             </div>
 
-            {loading && (!programs || programs.length === 0) ? (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-[1200px] mx-auto py-6">
-                {[0, 1, 2].map((idx) => (
-                  <div
-                    key={idx}
-                    className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/70 dark:border-slate-800 shadow-sm animate-pulse flex flex-col gap-4"
-                  >
-                    <div className="w-full aspect-[4/3] bg-slate-200 dark:bg-slate-800 rounded-xl" />
-                    <div className="h-6 w-2/3 bg-slate-200 dark:bg-slate-800 rounded" />
-                    <div className="h-4 w-full bg-slate-100 dark:bg-slate-800/70 rounded" />
-                    <div className="h-8 w-1/2 bg-slate-200 dark:bg-slate-800 rounded mt-2" />
-                    <div className="space-y-2 pt-2">
-                      <div className="h-3.5 w-5/6 bg-slate-100 dark:bg-slate-800/70 rounded" />
-                      <div className="h-3.5 w-4/6 bg-slate-100 dark:bg-slate-800/70 rounded" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
             <div className="relative group max-w-[1200px] mx-auto">
               {/* Left Arrow */}
               <button
@@ -716,7 +634,6 @@ export default function LandingPage() {
                 </span>
               </div>
             </div>
-            )}
           </div>
         </section>
       )}

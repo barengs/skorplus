@@ -136,23 +136,14 @@ class DashboardController extends Controller
                 $isCurrent = strtolower($user->program ?? '') === strtolower($p->slug)
                     || strtolower($user->program ?? '') === strtolower($p->name);
 
-                $priceVal = (float) $p->price;
-                $discountVal = (float) ($p->discount_price ?? 0);
-                $hasStrike = $discountVal > 0 && $discountVal !== $priceVal;
-                $finalVal = $hasStrike ? min($priceVal, $discountVal) : $priceVal;
-                $strikeVal = $hasStrike ? max($priceVal, $discountVal) : null;
-
                 return [
                     'id' => $p->id,
                     'name' => $p->name,
                     'slug' => $p->slug,
                     'icon' => '🚀',
                     'thumbnail' => $p->thumbnail,
-                    'description' => $p->description,
-                    'cbt_quota' => $p->cbt_quota,
-                    'price' => 'Rp '.number_format($finalVal, 0, ',', '.'),
-                    'strike_price' => $strikeVal !== null ? 'Rp '.number_format($strikeVal, 0, ',', '.') : null,
-                    'price_period' => '/paket',
+                    'price' => 'Rp '.number_format($p->price, 0, ',', '.'),
+                    'price_period' => '',
                     'courses_count' => $p->courses_count,
                     'features' => is_array($p->features) ? $p->features : [],
                     'is_current' => $isCurrent,
@@ -175,11 +166,7 @@ class DashboardController extends Controller
                         'name' => $p->name,
                         'slug' => $p->slug,
                         'icon' => $p->icon ?? '🚀',
-                        'thumbnail' => $p->thumbnail ?? null,
-                        'description' => $p->description ?? null,
-                        'cbt_quota' => $p->cbt_quota ?? null,
                         'price' => $p->price,
-                        'strike_price' => null,
                         'price_period' => $p->price_period ?? '/bulan',
                         'courses_count' => $p->courses_count,
                         'features' => is_array($p->features) ? $p->features : [],
