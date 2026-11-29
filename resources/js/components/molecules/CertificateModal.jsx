@@ -102,35 +102,15 @@ export default function CertificateModal({
             </span>
           </div>
 
-          {/* Header: SkorPluss Brand Logo & Bright Tagline */}
+          {/* Header: SkorPluss Brand Logo */}
           <div className="flex flex-col items-center mb-5 relative z-10">
-            <div className="flex items-center justify-center gap-3 mb-1.5">
-              <img
-                src="/assets/skorpluss_logo.png"
-                alt="SkorPluss Logo"
-                className="w-10 h-10 sm:w-12 sm:h-12 object-contain drop-shadow select-none"
-              />
-              <div className="flex flex-col items-start leading-none text-left">
-                <div className="text-2xl sm:text-3xl font-black tracking-tight">
-                  <span className="text-white">Skor</span>
-                  <span className="text-amber-500">Pluss</span>
-                </div>
-                <div className="flex items-center gap-1.5 mt-1 w-full justify-center">
-                  <span className="h-[1px] w-3.5 bg-amber-400/80 rounded-full" />
-                  <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] text-slate-300 uppercase">
-                    Learning Center
-                  </span>
-                  <span className="h-[1px] w-3.5 bg-amber-400/80 rounded-full" />
-                </div>
-              </div>
-            </div>
+            <img
+              src="/assets/skorpluss_logo_full.png"
+              alt="SkorPluss Learning Center - Bimbingan Belajar & Konsultasi Pendidikan"
+              className="h-16 sm:h-20 md:h-24 w-auto object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] select-none"
+            />
 
-            <div className="h-[1px] w-48 sm:w-64 bg-gradient-to-r from-transparent via-amber-400/70 to-transparent my-2" />
-            
-            {/* Teks Lebih Terang untuk "Bimbingan Belajar & Konsultasi Pendidikan" */}
-            <span className="text-xs sm:text-sm md:text-base font-serif font-semibold tracking-wide text-amber-100 drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)] mt-0.5">
-              Bimbingan Belajar &amp; Konsultasi Pendidikan
-            </span>
+            <div className="h-[1px] w-48 sm:w-64 bg-gradient-to-r from-transparent via-amber-400/70 to-transparent mt-3 mb-1" />
           </div>
 
           {/* Certificate Title */}
