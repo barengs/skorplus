@@ -58,7 +58,11 @@ function transformLandingPayload(landingData) {
 
   if (pkgs && pkgs.length > 0) {
     programsData = pkgs.map((pkg, idx) => {
-      const hasDiscount = pkg.discount_price && Number(pkg.discount_price) < Number(pkg.price);
+      const priceVal = Number(pkg.price || 0);
+      const discountVal = Number(pkg.discount_price || 0);
+      const hasStrike = discountVal > 0 && discountVal !== priceVal;
+      const finalVal = hasStrike ? Math.min(priceVal, discountVal) : priceVal;
+      const strikeVal = hasStrike ? Math.max(priceVal, discountVal) : null;
       let parsedFeatures = [];
       if (Array.isArray(pkg.features)) {
         parsedFeatures = pkg.features;
@@ -76,8 +80,9 @@ function transformLandingPayload(landingData) {
         slug: pkg.slug || String(pkg.name).toLowerCase().replace(/\s+/g, '-'),
         icon: icons[idx % icons.length],
         color: colors[idx % colors.length],
-        price: hasDiscount ? formatRupiah(pkg.discount_price) : formatRupiah(pkg.price),
-        strike_price: hasDiscount ? formatRupiah(pkg.price) : null,
+        price: formatRupiah(finalVal),
+        strike_price: strikeVal !== null ? formatRupiah(strikeVal) : null,
+        savings_label: strikeVal !== null ? `Hemat ${formatRupiah(strikeVal - finalVal)}` : null,
         price_period: '/paket',
         description: pkg.description,
         features: parsedFeatures,
