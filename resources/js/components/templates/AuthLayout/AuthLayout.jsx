@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Logo from '../../atoms/Logo';
 import ThemeToggle from '../../atoms/ThemeToggle';
+import { prefetchLandingData } from '../../pages/Landing/LandingPage';
 
 export default function AuthLayout({ children, title, subtitle }) {
+  useEffect(() => {
+    prefetchLandingData();
+  }, []);
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
       {/* Background glow */}

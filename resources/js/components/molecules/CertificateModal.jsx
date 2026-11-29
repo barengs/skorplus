@@ -1,6 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { toast } from 'react-toastify';
 import Button from '../atoms/Button';
+import { generateCertificatePdf } from '../../utils/certificatePdfGenerator';
 
 export default function CertificateModal({
   isOpen,
@@ -8,7 +10,7 @@ export default function CertificateModal({
   course,
   user,
 }) {
-  const certRef = useRef(null);
+  const [generating, setGenerating] = useState(false);
 
   if (!isOpen || !course) return null;
 
@@ -34,44 +36,36 @@ export default function CertificateModal({
   const completionDate = formattedDate();
   const certNumber = course.certificate_number || `SKP-CERT-${String(course.id || course.course_id || 1).padStart(3, '0')}-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}`;
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadPdf = async () => {
+    if (generating) return;
+    setGenerating(true);
+    try {
+      await generateCertificatePdf({
+        studentName,
+        schoolName,
+        courseTitle,
+        instructorName,
+        completionDate,
+        certNumber,
+      });
+      toast.success('Sertifikat PDF berhasil diunduh.');
+    } catch (error) {
+      toast.error(error?.message || 'Gagal membuat file PDF sertifikat.');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
-      {/* Print Styles for Perfect Landscape Export */}
-      <style dangerouslySetInnerHTML={{ __html: `
-        @media print {
-          @page { size: landscape; margin: 8mm; }
-          body * { visibility: hidden !important; }
-          #printable-certificate, #printable-certificate * { visibility: visible !important; }
-          #printable-certificate {
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            box-shadow: none !important;
-            border-radius: 14px !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          .no-print { display: none !important; }
-        }
-      `}} />
-
       <div className="max-w-4xl w-full my-auto space-y-4">
         
-        {/* Certificate Card Printable Container */}
+        {/* Certificate Card Preview Container */}
         <div
-          ref={certRef}
           id="printable-certificate"
           className="relative rounded-2xl p-6 sm:p-10 md:p-12 shadow-2xl overflow-hidden text-center border-2 border-amber-500/70 select-none"
           style={{
             background: 'radial-gradient(circle at 95% 75%, rgba(245, 158, 11, 0.45) 0%, rgba(217, 119, 6, 0.3) 30%, rgba(180, 83, 9, 0.12) 55%, transparent 75%), radial-gradient(circle at 10% 20%, rgba(30, 58, 138, 0.55) 0%, rgba(15, 23, 42, 0.7) 45%, transparent 75%), linear-gradient(135deg, #051329 0%, #071938 28%, #112240 52%, #38200e 78%, #78350f 100%)',
-            printColorAdjust: 'exact',
-            WebkitPrintColorAdjust: 'exact',
           }}
         >
           {/* Subtle Top-Left Ambient Dark Blue Fluid Wave */}
@@ -183,16 +177,17 @@ export default function CertificateModal({
         </div>
 
         {/* Action Buttons Bar */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg">
           <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
             <span className="inline-flex w-2 h-2 rounded-full bg-emerald-500" />
-            <span>Sertifikat digital resmi berverifikasi, siap dicetak atau disimpan sebagai PDF.</span>
+            <span>Sertifikat digital resmi berverifikasi, siap diunduh langsung sebagai PDF.</span>
           </div>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={onClose}
+              disabled={generating}
               className="text-xs font-bold"
             >
               Tutup
@@ -200,11 +195,12 @@ export default function CertificateModal({
             <Button
               color="amber"
               size="sm"
-              onClick={handlePrint}
+              onClick={handleDownloadPdf}
+              disabled={generating}
               className="text-xs font-bold flex items-center gap-2 !bg-amber-500 hover:!bg-amber-600 text-white"
             >
-              <FontAwesomeIcon icon={['fas', 'print']} />
-              Cetak / Simpan PDF
+              <FontAwesomeIcon icon={['fas', generating ? 'spinner' : 'file-pdf']} spin={generating} />
+              {generating ? 'Membuat PDF...' : 'Unduh PDF Sertifikat'}
             </Button>
           </div>
         </div>
