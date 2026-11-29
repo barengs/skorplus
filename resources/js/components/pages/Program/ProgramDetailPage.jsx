@@ -200,12 +200,21 @@ export default function ProgramDetailPage() {
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
-                Program {program.name} SkorPluss
+                {/paket|program|skorpluss/i.test(program.name || '')
+                  ? program.name
+                  : `Program ${program.name} SkorPluss`}
               </h1>
 
-              <p className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl">
-                Alur belajar komprehensif yang dirancang secara saintifik untuk membantu Anda menguasai seluruh materi seleksi PTN dan talenta digital dengan efisien, terukur, dan didampingi mentor ahli.
-              </p>
+              {program.description && program.description.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim() ? (
+                <div
+                  className="text-slate-200 text-sm sm:text-base leading-relaxed max-w-2xl space-y-2.5 [&_p]:mb-2.5 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                  dangerouslySetInnerHTML={{ __html: program.description }}
+                />
+              ) : (
+                <p className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl">
+                  Alur belajar komprehensif yang dirancang secara saintifik untuk membantu Anda menguasai seluruh materi seleksi PTN dan talenta digital dengan efisien, terukur, dan didampingi mentor ahli.
+                </p>
+              )}
 
               {/* Dynamic Program Rating Badge */}
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -219,10 +228,20 @@ export default function ProgramDetailPage() {
                 <span className="text-xs text-slate-300">Program Terverifikasi</span>
               </div>
 
-              <div className="flex flex-wrap items-baseline gap-2 pt-2">
+              <div className="flex flex-wrap items-baseline gap-2.5 pt-2">
                 <span className="text-3xl sm:text-4xl font-black text-white">{program.price}</span>
+                {program.strike_price && (
+                  <span className="text-lg sm:text-xl text-slate-400 line-through">
+                    {program.strike_price}
+                  </span>
+                )}
                 <span className="text-slate-400 text-sm">{program.price_period || '/bulan'}</span>
-                <span className="ml-3 text-xs font-semibold px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                {program.savings_label && (
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-red-500/20 text-red-300 border border-red-500/30">
+                    {program.savings_label}
+                  </span>
+                )}
+                <span className="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                   Akses Penuh Semua Fasilitas
                 </span>
               </div>
@@ -258,6 +277,15 @@ export default function ProgramDetailPage() {
 
             {/* Quick Summary Card */}
             <div className="lg:col-span-1 bg-slate-800/80 backdrop-blur border border-slate-700 rounded-2xl p-6 space-y-4 shadow-xl">
+              {program.thumbnail && (
+                <div className="w-full aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-700/80">
+                  <img
+                    src={program.thumbnail}
+                    alt={program.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
               <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">
                 Ringkasan Fasilitas Program
               </h3>
