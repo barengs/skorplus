@@ -871,7 +871,7 @@ export default function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-            <div className="lg:col-span-7 space-y-3.5">
+            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden bg-slate-50/80 dark:bg-slate-900/60">
               {(data?.faqs && data.faqs.length > 0 ? data.faqs : DEFAULT_FAQS).map((item, idx) => {
                 const isOpen = openFaqIndex === idx;
                 const question = item.question || item.q;
@@ -880,10 +880,10 @@ export default function LandingPage() {
                 return (
                   <div
                     key={idx}
-                    className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
+                    className={`transition-colors duration-200 ${
                       isOpen
-                        ? 'bg-white dark:bg-slate-900 border-blue-500/50 dark:border-blue-500/50 shadow-md shadow-blue-500/5'
-                        : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'bg-white dark:bg-slate-900'
+                        : 'hover:bg-white/70 dark:hover:bg-slate-900/80'
                     }`}
                   >
                     <button
