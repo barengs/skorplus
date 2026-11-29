@@ -265,7 +265,7 @@ export default function LandingPage() {
   const [data, setData] = useState(null);
   const [settings, setSettings] = useState({ app_name: 'SkorPluss', tagline: '' });
   const [loading, setLoading] = useState(true);
-  const [openFaqIndex, setOpenFaqIndex] = useState(0);
+  const [openFaqIndex, setOpenFaqIndex] = useState(-1);
   const { token } = useSelector((s) => s.auth);
   const location = useLocation();
 
@@ -922,23 +922,16 @@ export default function LandingPage() {
             </div>
 
             {/* Right Column: Ambassador Visual */}
-            <div className="lg:col-span-5 lg:sticky lg:top-28 flex justify-center">
-              <div className="relative w-full max-w-md group">
-                {/* Decorative Aura */}
-                <div className="absolute -inset-4 bg-gradient-to-tr from-blue-500/20 via-indigo-500/15 to-amber-400/20 rounded-full blur-3xl pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity duration-500" />
-
-                <div className="relative rounded-3xl bg-gradient-to-b from-blue-50/90 via-indigo-50/40 to-slate-100/80 dark:from-slate-800/70 dark:via-slate-900/60 dark:to-slate-900/90 border border-slate-200/80 dark:border-slate-800 pt-8 px-6 pb-0 overflow-hidden shadow-xl shadow-blue-500/5">
-                  {/* Subtle decorative grid/circle accents */}
-                  <div className="absolute top-6 right-6 w-24 h-24 rounded-full bg-amber-400/15 blur-2xl pointer-events-none" />
-                  <div className="absolute top-12 left-6 w-20 h-20 rounded-full bg-blue-500/15 blur-2xl pointer-events-none" />
-
-                  <img
-                    src="/assets/faq-ambassador.png"
-                    alt="Konsultan Pendidikan SkorPluss Learning Center"
-                    loading="lazy"
-                    className="relative z-10 w-full h-auto object-contain mx-auto drop-shadow-[0_18px_30px_rgba(15,23,42,0.18)] transition-transform duration-500 group-hover:scale-[1.02] select-none"
-                  />
-                </div>
+            <div className="lg:col-span-5 lg:sticky lg:top-28 flex items-center justify-center relative">
+              {/* Decorative Aura */}
+              <div className="absolute w-72 h-72 sm:w-96 sm:h-96 bg-gradient-to-tr from-blue-500/20 via-indigo-500/15 to-amber-400/20 rounded-full blur-3xl pointer-events-none" />
+              <div className="relative group flex flex-col items-center">
+                <img
+                  src="/assets/faq-ambassador.png"
+                  alt="Konsultan Pendidikan SkorPluss Learning Center"
+                  loading="lazy"
+                  className="w-full max-w-[320px] sm:max-w-[380px] lg:max-w-[420px] h-auto object-contain drop-shadow-[0_20px_35px_rgba(15,23,42,0.16)] transition-transform duration-500 group-hover:scale-[1.02] select-none"
+                />
               </div>
             </div>
           </div>
