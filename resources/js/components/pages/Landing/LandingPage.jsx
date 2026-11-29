@@ -265,7 +265,7 @@ export default function LandingPage() {
   const [data, setData] = useState(null);
   const [settings, setSettings] = useState({ app_name: 'SkorPluss', tagline: '' });
   const [loading, setLoading] = useState(true);
-  const [openFaqIndex, setOpenFaqIndex] = useState(0);
+  const [openFaqIndex, setOpenFaqIndex] = useState(-1);
   const { token } = useSelector((s) => s.auth);
   const location = useLocation();
 
@@ -859,10 +859,10 @@ export default function LandingPage() {
 
       {/* ── FAQ / TANYA JAWAB (COLLAPSIBLE) ── */}
       <section id="faq" className="py-24 px-6 bg-white dark:bg-slate-900/30 border-t border-slate-200/60 dark:border-slate-800/60 scroll-mt-20">
-        <div className="max-w-4xl mx-auto">
+        <div className="max-w-6xl mx-auto">
           <div className="text-center mb-14">
             <Badge color="blue" className="mb-4">FAQ · Tanya Jawab</Badge>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 mb-3">
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 mb-3">
               Pertanyaan yang Sering Diajukan
             </h2>
             <p className="text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
@@ -870,53 +870,67 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="space-y-3.5">
-            {(data?.faqs && data.faqs.length > 0 ? data.faqs : DEFAULT_FAQS).map((item, idx) => {
-              const isOpen = openFaqIndex === idx;
-              const question = item.question || item.q;
-              const answer = item.answer || item.a;
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            <div className="lg:col-span-7 space-y-3.5">
+              {(data?.faqs && data.faqs.length > 0 ? data.faqs : DEFAULT_FAQS).map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                const question = item.question || item.q;
+                const answer = item.answer || item.a;
 
-              return (
-                <div
-                  key={idx}
-                  className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
-                    isOpen
-                      ? 'bg-white dark:bg-slate-900 border-blue-500/50 dark:border-blue-500/50 shadow-md shadow-blue-500/5'
-                      : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
-                    aria-expanded={isOpen}
-                    className="w-full px-6 py-5 text-left flex items-center justify-between gap-4 cursor-pointer select-none"
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
+                      isOpen
+                        ? 'bg-white dark:bg-slate-900 border-blue-500/50 dark:border-blue-500/50 shadow-md shadow-blue-500/5'
+                        : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    }`}
                   >
-                    <span className={`font-bold text-base sm:text-lg transition-colors ${
-                      isOpen ? 'text-blue-600 dark:text-blue-400' : 'text-slate-900 dark:text-slate-100'
-                    }`}>
-                      {question}
-                    </span>
-                    <span
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all duration-200 ${
-                        isOpen
-                          ? 'bg-blue-600 text-white rotate-180'
-                          : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                      }`}
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
+                      aria-expanded={isOpen}
+                      className="w-full px-6 py-5 text-left flex items-center justify-between gap-4 cursor-pointer select-none"
                     >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </span>
-                  </button>
+                      <span className={`font-bold text-sm sm:text-base transition-colors ${
+                        isOpen ? 'text-blue-600 dark:text-blue-400' : 'text-slate-900 dark:text-slate-100'
+                      }`}>
+                        {question}
+                      </span>
+                      <span
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all duration-200 ${
+                          isOpen
+                            ? 'bg-blue-600 text-white rotate-180'
+                            : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </span>
+                    </button>
 
-                  {isOpen && (
-                    <div className="px-6 pb-5 pt-0 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed border-t border-slate-100 dark:border-slate-800/80">
-                      <div className="pt-3.5">{answer}</div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                    {isOpen && (
+                      <div className="px-6 pb-5 pt-0 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed border-t border-slate-100 dark:border-slate-800/80">
+                        <div className="pt-3.5">{answer}</div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="lg:col-span-5 lg:sticky lg:top-28 flex items-center justify-center relative">
+              <div className="absolute w-72 h-72 sm:w-96 sm:h-96 bg-gradient-to-tr from-blue-500/20 via-indigo-500/15 to-amber-400/20 rounded-full blur-3xl pointer-events-none" />
+              <div className="relative group flex flex-col items-center">
+                <img
+                  src="/assets/faq-ambassador.png"
+                  alt="Siswa SkorPluss Learning Center"
+                  loading="lazy"
+                  className="w-full max-w-[320px] sm:max-w-[380px] lg:max-w-[420px] h-auto object-contain drop-shadow-[0_20px_35px_rgba(15,23,42,0.16)] transition-transform duration-500 group-hover:scale-[1.02] select-none"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </section>
