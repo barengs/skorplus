@@ -8,7 +8,7 @@ export default function Logo({ collapsed = false, href = '/', size = 'md' }) {
     return (
       <Link to={href} className="flex items-center group no-underline">
         <img
-          src="/assets/Logo%20SKORPLUSS.png"
+          src="/assets/logo-skorpluss.webp"
           alt="SkorPluss Learning Center"
           className="h-10 w-auto object-contain group-hover:scale-105 transition-transform"
         />
@@ -19,7 +19,7 @@ export default function Logo({ collapsed = false, href = '/', size = 'md' }) {
   return (
     <Link to={href} className={`flex items-center ${isLg ? 'gap-3' : 'gap-2.5'} group no-underline`}>
       <img
-        src="/assets/skorpluss_logo.png"
+        src="/assets/skorpluss_logo.webp"
         alt="SkorPluss Logo"
         className={`${isLg ? 'w-12 h-12' : 'w-10 h-10'} object-contain group-hover:scale-105 transition-transform`}
       />

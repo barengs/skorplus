@@ -464,7 +464,7 @@ export default function LandingPage() {
               <div className="absolute w-72 h-72 sm:w-96 sm:h-96 bg-gradient-to-tr from-blue-500/20 via-indigo-500/15 to-amber-400/20 rounded-full blur-3xl pointer-events-none" />
               <div className="relative group flex flex-col items-center">
                 <img
-                  src="/assets/Maskot_SKORPLUSS.png"
+                  src="/assets/Maskot_SKORPLUSS.webp"
                   alt="Maskot SkorPluss SPARK"
                   className="w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[410px] h-auto object-contain drop-shadow-[0_20px_35px_rgba(37,99,235,0.28)] transition-transform duration-500 group-hover:scale-[1.03] group-hover:-translate-y-1 select-none"
                 />
@@ -924,7 +924,7 @@ export default function LandingPage() {
               <div className="absolute w-72 h-72 sm:w-96 sm:h-96 bg-gradient-to-tr from-blue-500/20 via-indigo-500/15 to-amber-400/20 rounded-full blur-3xl pointer-events-none" />
               <div className="relative group flex flex-col items-center">
                 <img
-                  src="/assets/faq-ambassador.png"
+                  src="/assets/faq-ambassador.webp"
                   alt="Siswa SkorPluss Learning Center"
                   loading="lazy"
                   className="w-full max-w-[320px] sm:max-w-[380px] lg:max-w-[420px] h-auto object-contain drop-shadow-[0_20px_35px_rgba(15,23,42,0.16)] transition-transform duration-500 group-hover:scale-[1.02] select-none"

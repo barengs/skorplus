@@ -105,7 +105,7 @@ export default function CertificateModal({
           {/* Header: SkorPluss Brand Logo & Bright Tagline */}
           <div className="flex flex-col items-center mb-5 relative z-10">
             <img
-              src="/assets/Logo%20SKORPLUSS.png"
+              src="/assets/logo-skorpluss.webp"
               alt="SkorPluss Learning Center - Bimbingan Belajar & Konsultasi Pendidikan"
               className="h-16 sm:h-20 md:h-24 w-auto object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] select-none"
             />
