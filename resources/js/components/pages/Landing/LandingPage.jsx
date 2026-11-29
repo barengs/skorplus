@@ -936,44 +936,40 @@ export default function LandingPage() {
       </section>
 
       {/* ── CTA ── */}
-      <section id="about" className="py-24 px-6 scroll-mt-20">
-        <div className="max-w-3xl mx-auto">
-          <div className="relative bg-gradient-to-br from-blue-600/20 via-violet-600/20 to-indigo-600/20 border border-blue-500/20 rounded-md p-10 text-center overflow-hidden">
-            <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute top-0 left-1/4 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl" />
-              <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-violet-500/10 rounded-full blur-3xl" />
-            </div>
-            <div className="relative">
-              <div className="text-5xl mb-4">🎯</div>
-              <h2 className="text-3xl font-black text-slate-900 dark:text-slate-100 mb-3">Siap Raih PTN Impian?</h2>
-              <p className="text-slate-600 dark:text-slate-400 mb-8 max-w-xl mx-auto">
-                Bergabung dengan 12.400+ siswa yang telah membuktikan efektivitas SkorPluss. Daftar sekarang dan dapatkan akses 7 hari gratis.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-4">
-                {token ? (
-                  <Link to="/dashboard">
-                    <Button size="lg" className="shadow-xl shadow-blue-500/30">
-                      Buka Dashboard Anda
-                    </Button>
-                  </Link>
-                ) : (
-                  <>
-                    <Link to="/daftar">
-                      <Button size="lg" className="shadow-xl shadow-blue-500/30">
-                        🚀 Daftar Sekarang — Gratis 7 Hari
-                      </Button>
-                    </Link>
-                    <Link to="/login">
-                      <Button variant="ghost" size="lg">Sudah punya akun? Masuk →</Button>
-                    </Link>
-                  </>
-                )}
-              </div>
-              <p className="text-xs text-slate-600 mt-6">
-                📞 CS: <a href="https://wa.me/6285152222007" target="_blank" rel="noopener noreferrer" className="hover:underline font-medium">085152222007</a> · Email: <a href="mailto:skorplusscenter@gmail.com" className="hover:underline font-medium">skorplusscenter@gmail.com</a> · Senin–Sabtu 08.00–21.00 WIB
-              </p>
-            </div>
+      <section id="about" className="relative py-24 px-6 bg-gradient-to-br from-blue-600/15 via-violet-600/15 to-indigo-600/15 dark:from-blue-950/60 dark:via-violet-950/50 dark:to-indigo-950/60 border-t border-slate-200/60 dark:border-slate-800/60 overflow-hidden scroll-mt-20">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-0 left-1/4 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-violet-500/10 rounded-full blur-3xl" />
+        </div>
+        <div className="relative max-w-3xl mx-auto text-center">
+          <div className="text-5xl mb-4">🎯</div>
+          <h2 className="text-3xl font-black text-slate-900 dark:text-slate-100 mb-3">Siap Raih PTN Impian?</h2>
+          <p className="text-slate-600 dark:text-slate-400 mb-8 max-w-xl mx-auto">
+            Bergabung dengan 12.400+ siswa yang telah membuktikan efektivitas SkorPluss. Daftar sekarang dan dapatkan akses 7 hari gratis.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            {token ? (
+              <Link to="/dashboard">
+                <Button size="lg" className="shadow-xl shadow-blue-500/30">
+                  Buka Dashboard Anda
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/daftar">
+                  <Button size="lg" className="shadow-xl shadow-blue-500/30">
+                    🚀 Daftar Sekarang — Gratis 7 Hari
+                  </Button>
+                </Link>
+                <Link to="/login">
+                  <Button variant="ghost" size="lg">Sudah punya akun? Masuk →</Button>
+                </Link>
+              </>
+            )}
           </div>
+          <p className="text-xs text-slate-600 mt-6">
+            📞 CS: <a href="https://wa.me/6285152222007" target="_blank" rel="noopener noreferrer" className="hover:underline font-medium">085152222007</a> · Email: <a href="mailto:skorplusscenter@gmail.com" className="hover:underline font-medium">skorplusscenter@gmail.com</a> · Senin–Sabtu 08.00–21.00 WIB
+          </p>
         </div>
       </section>
 
