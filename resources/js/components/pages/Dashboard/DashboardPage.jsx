@@ -1349,11 +1349,14 @@ export default function DashboardPage() {
                   user.program.toLowerCase() === (prog.slug || '').toLowerCase() ||
                   user.program.toLowerCase() === (prog.name || '').toLowerCase()
                 ));
+                const plainDescription = prog.description
+                  ? prog.description.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim()
+                  : '';
 
                 return (
                   <div
                     key={prog.id}
-                    className={`relative rounded-2xl p-6 transition-all duration-300 flex flex-col justify-between cursor-pointer group ${
+                    className={`relative rounded-2xl transition-all duration-300 flex flex-col justify-between cursor-pointer group ${
                       isCurrent
                         ? 'bg-gradient-to-b from-blue-50/90 to-white dark:from-blue-950/30 dark:to-slate-900 border-2 border-blue-500 shadow-xl shadow-blue-500/10 dark:shadow-blue-500/5 hover:border-blue-600'
                         : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-lg hover:scale-[1.01]'
@@ -1366,74 +1369,86 @@ export default function DashboardPage() {
                   >
                     {/* Top Badge */}
                     {isCurrent ? (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-emerald-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
                         <span>✓</span> PROGRAM AKTIF ANDA
                       </div>
                     ) : prog.is_popular ? (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-blue-600 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
                         <span>⭐</span> PALING POPULER
                       </div>
                     ) : null}
 
-                    <div>
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-3xl p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60">
-                          {prog.icon || '🚀'}
-                        </span>
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/50">
-                          {prog.courses_count || 0} Kursus
-                        </span>
+                    {/* Full-bleed Portrait Thumbnail */}
+                    {prog.thumbnail && (
+                      <div className="w-full aspect-[3/4] bg-slate-100 dark:bg-slate-800 rounded-t-2xl relative overflow-hidden shrink-0">
+                        <img
+                          src={prog.thumbnail}
+                          alt={prog.name}
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </div>
+                    )}
+
+                    <div className="p-6 flex-1 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-4">
+                          {!prog.thumbnail ? (
+                            <span className="text-3xl p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60">
+                              {prog.icon || '🚀'}
+                            </span>
+                          ) : <span />}
+                          <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/50">
+                            {prog.courses_count || 0} Kursus
+                          </span>
+                        </div>
+
+                        <h4 className="text-xl font-black text-slate-900 dark:text-white mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                          Program {prog.name}
+                        </h4>
+
+                        {plainDescription && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 line-clamp-2">{plainDescription}</p>
+                        )}
+
+                        <div className="flex items-baseline gap-1 mb-5">
+                          <span className="text-2xl font-black text-slate-900 dark:text-white">{prog.price}</span>
+                          <span className="text-xs text-slate-500">{prog.price_period || '/bulan'}</span>
+                        </div>
+
+                        <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 mb-6">
+                          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
+                            Fasilitas Unggulan:
+                          </p>
+                          <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                            {(prog.features || []).map((feat, fIdx) => (
+                              <li key={fIdx} className="flex items-start gap-2">
+                                <span className="text-emerald-500 font-bold shrink-0 mt-0.5">✓</span>
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       </div>
 
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mb-1">
-                        Program {prog.name}
-                      </h4>
-
-                      <div className="flex items-baseline gap-1 mb-5">
-                        <span className="text-2xl font-black text-slate-900 dark:text-white">{prog.price}</span>
-                        <span className="text-xs text-slate-500">{prog.price_period || '/bulan'}</span>
+                      {/* Action Button */}
+                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                        {isCurrent ? (
+                          <button
+                            disabled
+                            className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/50 cursor-default flex items-center justify-center gap-2"
+                          >
+                            <span>✓</span> Sedang Aktif Digunakan
+                          </button>
+                        ) : (
+                          <Button
+                            variant={prog.is_popular ? 'primary' : 'outline'}
+                            className="w-full text-xs font-bold cursor-pointer"
+                            onClick={() => setSelectedProgram(prog)}
+                          >
+                            Ambil / Daftar {prog.name}
+                          </Button>
+                        )}
                       </div>
-
-                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 mb-6">
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
-                          Fasilitas Unggulan:
-                        </p>
-                        <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
-                          {(prog.features || []).map((feat, fIdx) => (
-                            <li key={fIdx} className="flex items-start gap-2">
-                              <span className="text-emerald-500 font-bold shrink-0 mt-0.5">✓</span>
-                              <span>{feat}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                      <Link
-                        to={`/program/${prog.slug || prog.id}`}
-                        className="block w-full py-2 px-3 text-center rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      >
-                        Lihat Detail & Learning Path →
-                      </Link>
-
-                      {isCurrent ? (
-                        <button
-                          disabled
-                          className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/50 cursor-default flex items-center justify-center gap-2"
-                        >
-                          <span>✓</span> Sedang Aktif Digunakan
-                        </button>
-                      ) : (
-                        <Button
-                          variant={prog.is_popular ? 'primary' : 'outline'}
-                          className="w-full text-xs font-bold cursor-pointer"
-                          onClick={() => setSelectedProgram(prog)}
-                        >
-                          Ambil / Daftar {prog.name}
-                        </Button>
-                      )}
                     </div>
                   </div>
                 );
