@@ -4,12 +4,24 @@ import { Link } from 'react-router-dom';
 export default function Logo({ collapsed = false, href = '/', size = 'md' }) {
   const isLg = size === 'lg';
 
+  if (!isLg && !collapsed) {
+    return (
+      <Link to={href} className="flex items-center group no-underline">
+        <img
+          src="/assets/Logo%20SKORPLUSS.png"
+          alt="SkorPluss Learning Center"
+          className="h-10 w-auto object-contain group-hover:scale-105 transition-transform"
+        />
+      </Link>
+    );
+  }
+
   return (
     <Link to={href} className={`flex items-center ${isLg ? 'gap-3' : 'gap-2.5'} group no-underline`}>
-      <img 
-        src="/assets/skorpluss_logo.png" 
-        alt="SkorPluss Logo" 
-        className={`${isLg ? 'w-12 h-12' : 'w-10 h-10'} object-contain group-hover:scale-105 transition-transform`} 
+      <img
+        src="/assets/skorpluss_logo.png"
+        alt="SkorPluss Logo"
+        className={`${isLg ? 'w-12 h-12' : 'w-10 h-10'} object-contain group-hover:scale-105 transition-transform`}
       />
       {!collapsed && (
         <div className="flex flex-col leading-none">
