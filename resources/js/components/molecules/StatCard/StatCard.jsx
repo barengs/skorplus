@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
-export default function StatCard({ label, value, icon, trend, trendLabel, color = 'blue', to, onClick }) {
+export default function StatCard({ label, value, icon, trend, trendLabel, color = 'blue', to, onClick, compact = false }) {
   const colors = {
     blue: 'from-blue-500/10 to-blue-500/5 border-blue-500/20 hover:border-blue-500/40',
     violet: 'from-violet-500/10 to-violet-500/5 border-violet-500/20 hover:border-violet-500/40',
@@ -25,14 +25,14 @@ export default function StatCard({ label, value, icon, trend, trendLabel, color 
   const cardContent = (
     <div
       onClick={onClick}
-      className={`bg-gradient-to-br ${colors[color] ?? colors.blue} border rounded-lg p-5 transition-all duration-300 relative ${
+      className={`min-w-0 bg-gradient-to-br ${colors[color] ?? colors.blue} border rounded-lg ${compact ? 'p-3.5 sm:p-4' : 'p-5'} transition-all duration-300 relative ${
         isClickable
           ? 'cursor-pointer hover:scale-[1.02] hover:shadow-lg group'
           : 'hover:scale-[1.01]'
       }`}
     >
-      <div className="flex items-start justify-between mb-3">
-        <div className={`w-10 h-10 rounded-md ${iconColors[color] ?? iconColors.blue} flex items-center justify-center text-lg`}>
+      <div className={`flex items-start justify-between ${compact ? 'mb-2' : 'mb-3'}`}>
+        <div className={`${compact ? 'w-8 h-8 sm:w-9 sm:h-9 text-base' : 'w-10 h-10 text-lg'} rounded-md ${iconColors[color] ?? iconColors.blue} flex items-center justify-center`}>
           {icon}
         </div>
         <div className="flex items-center gap-1.5">
@@ -48,15 +48,15 @@ export default function StatCard({ label, value, icon, trend, trendLabel, color 
           )}
         </div>
       </div>
-      <div className="text-2xl font-black text-slate-900 dark:text-slate-100 mb-0.5">{value}</div>
-      <div className="text-sm text-slate-600 dark:text-slate-400">{label}</div>
+      <div className={`${compact ? 'text-xl sm:text-2xl' : 'text-2xl'} font-black text-slate-900 dark:text-slate-100 mb-0.5`}>{value}</div>
+      <div className={`${compact ? 'text-xs sm:text-sm truncate' : 'text-sm'} text-slate-600 dark:text-slate-400`}>{label}</div>
       {trendLabel && <div className="text-xs text-slate-500 mt-1">{trendLabel}</div>}
     </div>
   );
 
   if (to) {
     return (
-      <Link to={to} className="block no-underline">
+      <Link to={to} className="block min-w-0 no-underline">
         {cardContent}
       </Link>
     );

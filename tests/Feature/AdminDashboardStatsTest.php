@@ -105,6 +105,7 @@ class AdminDashboardStatsTest extends TestCase
             ->assertJsonPath('admin_stats.total_courses', 1)
             ->assertJsonPath('admin_stats.total_exams', 1)
             ->assertJsonPath('admin_stats.total_cbt_sessions', 2)
+            ->assertJsonPath('admin_stats.total_visitors', 0)
             ->assertJsonPath('course_stats.total_courses', 1)
             ->assertJsonPath('course_stats.total_enrollments', 1)
             ->assertJsonPath('course_stats.completed_enrollments', 1)
@@ -115,5 +116,24 @@ class AdminDashboardStatsTest extends TestCase
             ->assertJsonPath('cbt_stats.ongoing_sessions', 1)
             ->assertJsonPath('cbt_stats.highest_score', 85)
             ->assertJsonPath('cbt_stats.pass_rate', 100);
+    }
+
+    public function test_site_access_increments_visitor_counter_and_appears_on_admin_dashboard(): void
+    {
+        $admin = User::factory()->create(['name' => 'Admin Visitor', 'email' => 'admin.visitor@skorpluss.com']);
+        $admin->assignRole('admin');
+
+        $this->get('/')->assertStatus(200);
+        $this->get('/kursus')->assertStatus(200);
+        $this->get('/assets/nonexistent.webp');
+
+        $token = auth('api')->login($admin);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/dashboard');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('dashboard_type', 'admin')
+            ->assertJsonPath('admin_stats.total_visitors', 2);
     }
 }

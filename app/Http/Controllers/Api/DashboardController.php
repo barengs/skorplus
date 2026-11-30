@@ -16,6 +16,7 @@ use App\Models\Module;
 use App\Models\Program;
 use App\Models\Question;
 use App\Models\School;
+use App\Models\Setting;
 use App\Models\TopCampus;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -316,6 +317,7 @@ class DashboardController extends Controller
             'total_courses' => $totalCourses,
             'total_exams' => $totalExams,
             'total_cbt_sessions' => $totalCbtSessions,
+            'total_visitors' => Setting::getTotalVisitors(),
             'completed_cbt_sessions' => $completedSessionsCount,
             'ongoing_cbt_sessions' => $ongoingSessionsCount,
             'recent_users' => User::latest()->take(5)->get(['id', 'name', 'email', 'created_at']),
