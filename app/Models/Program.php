@@ -65,62 +65,83 @@ class Program extends Model
             ? $this->courses
             : $this->courses()
                 ->where('is_active', true)
-                ->with(['modules.lessons'])
+                ->with([
+                    'instructor:id,name',
+                    'modules' => function ($mq): void {
+                        $mq->select('id', 'course_id', 'title', 'sort_order')
+                            ->orderBy('sort_order')
+                            ->with(['lessons' => function ($lq): void {
+                                $lq->select('id', 'module_id', 'title', 'type', 'duration_seconds', 'is_preview', 'sort_order')
+                                    ->orderBy('sort_order');
+                            }]);
+                    },
+                ])
                 ->orderBy('sort_order')
                 ->get();
 
         if ($courses->isNotEmpty()) {
-            return $courses->values()->map(function ($course, $index) {
-                $modules = $course->modules ?? collect();
-                $totalLessons = $modules->sum(fn ($m) => $m->lessons ? $m->lessons->count() : 0);
-                $totalSeconds = $modules->sum(fn ($m) => $m->lessons ? $m->lessons->sum('duration_seconds') : 0);
-                $totalMinutes = round($totalSeconds / 60);
-
-                $milestones = $modules->map(function ($m) {
-                    $lCount = $m->lessons ? $m->lessons->count() : 0;
-
-                    return $m->title.($lCount > 0 ? " ({$lCount} Pelajaran)" : '');
-                })->values()->all();
-
-                $detailedModules = $modules->map(function ($m) {
-                    return [
-                        'id' => $m->id,
-                        'title' => $m->title,
-                        'sort_order' => $m->sort_order,
-                        'lessons_count' => $m->lessons ? $m->lessons->count() : 0,
-                        'lessons' => ($m->lessons ?? collect())->map(function ($l) {
-                            return [
-                                'id' => $l->id,
-                                'title' => $l->title,
-                                'type' => $l->type,
-                                'duration_seconds' => $l->duration_seconds,
-                                'is_preview' => (bool) $l->is_preview,
-                            ];
-                        })->values()->all(),
-                    ];
-                })->values()->all();
-
-                return [
-                    'step_number' => $index + 1,
-                    'phase' => 'Langkah '.($index + 1).' • '.($course->category ?: 'Materi Kursus'),
-                    'title' => $course->title,
-                    'course_id' => $course->id,
-                    'course_slug' => $course->slug,
-                    'category' => $course->category,
-                    'instructor' => $course->display_instructor,
-                    'thumbnail' => $course->thumbnail,
-                    'description' => $course->description,
-                    'duration' => $totalMinutes > 0 ? "~{$totalMinutes} Menit" : ($totalLessons > 0 ? "{$totalLessons} Materi" : 'Materi Terstruktur'),
-                    'badge' => $course->is_popular ? 'Kursus Unggulan' : 'Materi Inti',
-                    'total_modules' => $modules->count(),
-                    'total_lessons' => $totalLessons,
-                    'milestones' => $milestones,
-                    'modules' => $detailedModules,
-                ];
-            })->all();
+            return static::formatCoursesAsLearningPath($courses);
         }
 
         return $this->getStrategicRoadmapAttribute();
+    }
+
+    /**
+     * Format a collection of courses into the structured learning_path payload.
+     *
+     * @param  iterable<int, Course>  $courses
+     * @return array<int, array<string, mixed>>
+     */
+    public static function formatCoursesAsLearningPath(iterable $courses): array
+    {
+        return collect($courses)->values()->map(function ($course, $index) {
+            $modules = $course->modules ?? collect();
+            $totalLessons = $modules->sum(fn ($m) => $m->lessons ? $m->lessons->count() : 0);
+            $totalSeconds = $modules->sum(fn ($m) => $m->lessons ? $m->lessons->sum('duration_seconds') : 0);
+            $totalMinutes = round($totalSeconds / 60);
+
+            $milestones = $modules->map(function ($m) {
+                $lCount = $m->lessons ? $m->lessons->count() : 0;
+
+                return $m->title.($lCount > 0 ? " ({$lCount} Pelajaran)" : '');
+            })->values()->all();
+
+            $detailedModules = $modules->map(function ($m) {
+                return [
+                    'id' => $m->id,
+                    'title' => $m->title,
+                    'sort_order' => $m->sort_order,
+                    'lessons_count' => $m->lessons ? $m->lessons->count() : 0,
+                    'lessons' => ($m->lessons ?? collect())->map(function ($l) {
+                        return [
+                            'id' => $l->id,
+                            'title' => $l->title,
+                            'type' => $l->type,
+                            'duration_seconds' => $l->duration_seconds,
+                            'is_preview' => (bool) $l->is_preview,
+                        ];
+                    })->values()->all(),
+                ];
+            })->values()->all();
+
+            return [
+                'step_number' => $index + 1,
+                'phase' => 'Langkah '.($index + 1).' • '.($course->category ?: 'Materi Kursus'),
+                'title' => $course->title,
+                'course_id' => $course->id,
+                'course_slug' => $course->slug,
+                'category' => $course->category,
+                'instructor' => $course->display_instructor,
+                'thumbnail' => $course->thumbnail,
+                'description' => $course->description,
+                'duration' => $totalMinutes > 0 ? "~{$totalMinutes} Menit" : ($totalLessons > 0 ? "{$totalLessons} Materi" : 'Materi Terstruktur'),
+                'badge' => $course->is_popular ? 'Kursus Unggulan' : 'Materi Inti',
+                'total_modules' => $modules->count(),
+                'total_lessons' => $totalLessons,
+                'milestones' => $milestones,
+                'modules' => $detailedModules,
+            ];
+        })->all();
     }
 
     public function getStrategicRoadmapAttribute(): array

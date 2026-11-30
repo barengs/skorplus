@@ -102,14 +102,20 @@ class LandingController extends Controller
     {
         $cleanSlug = str_replace('program-', '', strtolower($slug));
 
-        $courseEagerLoad = function ($q) {
+        $courseEagerLoad = function ($q): void {
             $q->where('is_active', true)
                 ->withCount('enrollments')
-                ->with(['modules' => function ($mq) {
-                    $mq->orderBy('sort_order')->with(['lessons' => function ($lq) {
-                        $lq->orderBy('sort_order');
-                    }]);
-                }])
+                ->with([
+                    'instructor:id,name',
+                    'modules' => function ($mq): void {
+                        $mq->select('id', 'course_id', 'title', 'sort_order')
+                            ->orderBy('sort_order')
+                            ->with(['lessons' => function ($lq): void {
+                                $lq->select('id', 'module_id', 'title', 'type', 'duration_seconds', 'is_preview', 'sort_order')
+                                    ->orderBy('sort_order');
+                            }]);
+                    },
+                ])
                 ->orderBy('sort_order');
         };
 
@@ -123,7 +129,7 @@ class LandingController extends Controller
 
         if ($program) {
             $program->load(['courses' => $courseEagerLoad]);
-            $allPrograms = Program::where('is_active', true)->orderBy('sort_order')->get();
+            $allPrograms = Program::where('is_active', true)->orderBy('sort_order')->get()->each->setAppends([]);
 
             $user = auth('api')->user();
             $userCbtUsage = $user ? $program->getCbtUsageForUser($user) : null;
@@ -145,7 +151,7 @@ class LandingController extends Controller
             ->first();
 
         if ($pkg) {
-            $pkg->load(['courses' => $courseEagerLoad, 'exams']);
+            $pkg->load(['courses' => $courseEagerLoad]);
 
             $allPackages = LearningPackage::where('is_published', true)->get()->map(function ($p) {
                 $pricing = $this->formatPackagePricing($p);
@@ -186,7 +192,6 @@ class LandingController extends Controller
                 'total_reviews' => (int) ($pkg->total_reviews ?? 0),
                 'learning_path' => $this->formatPackageLearningPath($pkg->courses),
                 'courses' => $pkg->courses,
-                'exams' => $pkg->exams,
                 'cbt_quota' => $pkg->cbt_quota,
             ];
 

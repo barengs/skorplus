@@ -33,6 +33,7 @@ function PromoCountdown({ seconds }) {
 
 // ── Navbar ────────────────────────────────────────────────────────────────────
 let globalPromoCache = null;
+let landingMemoryCache = null;
 
 export function LandingNav({ promo: propPromo }) {
   const [scrolled, setScrolled] = useState(false);
@@ -375,10 +376,12 @@ export default function LandingPage() {
           }));
         }
         
-        setData({
+        const nextData = {
           ...landingData,
           programs: programsData,
-        });
+        };
+        landingMemoryCache = { data: nextData, settings: resSettings.data };
+        setData(nextData);
         setSettings(resSettings.data);
         document.title = resSettings.data.app_name || 'SkorPluss';
         setLoading(false);

@@ -74,11 +74,23 @@ class Course extends Model
 
     public function getDisplayInstructorAttribute(): string
     {
-        return $this->instructor_name ?: ($this->instructor?->name ?? 'Tutor SkorPluss');
+        if ($this->instructor_name) {
+            return $this->instructor_name;
+        }
+
+        return $this->relationLoaded('instructor')
+            ? ($this->instructor?->name ?? 'Tutor SkorPluss')
+            : 'Tutor SkorPluss';
     }
 
     public function getDisplayProgramAttribute(): string
     {
-        return $this->program_name ?: ($this->program?->name ?? 'Program Intensif');
+        if ($this->program_name) {
+            return $this->program_name;
+        }
+
+        return $this->relationLoaded('program')
+            ? ($this->program?->name ?? 'Program Intensif')
+            : 'Program Intensif';
     }
 }
