@@ -16,6 +16,7 @@ use App\Models\Module;
 use App\Models\Program;
 use App\Models\Question;
 use App\Models\School;
+use App\Models\TopCampus;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -142,6 +143,7 @@ class DashboardController extends Controller
                     'slug' => $p->slug,
                     'icon' => '🚀',
                     'thumbnail' => $p->thumbnail,
+                    'description' => $p->description,
                     'price' => 'Rp '.number_format($p->price, 0, ',', '.'),
                     'price_period' => '',
                     'courses_count' => $p->courses_count,
@@ -166,6 +168,8 @@ class DashboardController extends Controller
                         'name' => $p->name,
                         'slug' => $p->slug,
                         'icon' => $p->icon ?? '🚀',
+                        'thumbnail' => $p->thumbnail ?? null,
+                        'description' => $p->description ?? null,
                         'price' => $p->price,
                         'price_period' => $p->price_period ?? '/bulan',
                         'courses_count' => $p->courses_count,
@@ -191,6 +195,7 @@ class DashboardController extends Controller
                 'school' => $user->school,
             ],
             'available_programs' => $availablePrograms,
+            'top_campuses' => TopCampus::getActiveOrDefaults()->values(),
             'stats' => [
                 'total_sessions' => $totalSessions,
                 'best_score' => $bestScore,

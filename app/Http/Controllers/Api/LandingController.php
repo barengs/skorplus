@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Course;
 use App\Models\Feature;
 use App\Models\LandingHero;
 use App\Models\LandingPromo;
@@ -153,22 +154,23 @@ class LandingController extends Controller
             $pkg->load(['courses' => $courseEagerLoad]);
 
             $allPackages = LearningPackage::where('is_published', true)->get()->map(function ($p) {
-                $hasDiscount = $p->discount_price && $p->discount_price < $p->price;
+                $pricing = $this->formatPackagePricing($p);
 
                 return [
                     'id' => $p->id,
                     'name' => $p->name,
                     'slug' => $p->slug,
-                    'price' => 'Rp '.number_format($hasDiscount ? $p->discount_price : $p->price, 0, ',', '.'),
+                    'description' => $p->description,
+                    'thumbnail' => $p->thumbnail,
+                    'price' => $pricing['price'],
+                    'strike_price' => $pricing['strike_price'],
                     'price_period' => '/paket',
                     'features' => $p->features ?? [],
                     'icon' => '📦',
                 ];
             });
 
-            $hasDiscount = $pkg->discount_price && $pkg->discount_price < $pkg->price;
-            $displayPrice = 'Rp '.number_format($hasDiscount ? $pkg->discount_price : $pkg->price, 0, ',', '.');
-
+            $pricing = $this->formatPackagePricing($pkg);
             $user = auth('api')->user();
             $userCbtUsage = $user ? $pkg->getCbtUsageForUser($user) : null;
 
@@ -177,7 +179,10 @@ class LandingController extends Controller
                 'name' => $pkg->name,
                 'slug' => $pkg->slug,
                 'description' => $pkg->description,
-                'price' => $displayPrice,
+                'thumbnail' => $pkg->thumbnail,
+                'price' => $pricing['price'],
+                'strike_price' => $pricing['strike_price'],
+                'savings_label' => $pricing['savings_label'],
                 'price_period' => '/paket',
                 'features' => $pkg->features ?? [],
                 'color' => 'from-blue-700 to-violet-700',
@@ -185,7 +190,7 @@ class LandingController extends Controller
                 'is_popular' => true,
                 'rating' => (float) ($pkg->rating ?? 0),
                 'total_reviews' => (int) ($pkg->total_reviews ?? 0),
-                'learning_path' => Program::formatCoursesAsLearningPath($pkg->courses),
+                'learning_path' => $this->formatPackageLearningPath($pkg->courses),
                 'courses' => $pkg->courses,
                 'cbt_quota' => $pkg->cbt_quota,
             ];
@@ -199,5 +204,83 @@ class LandingController extends Controller
         }
 
         abort(404, 'Paket atau Program tidak ditemukan');
+    }
+
+    /**
+     * Format price, strike-through price, and savings label for a learning package.
+     *
+     * @return array{price: string, strike_price: ?string, savings_label: ?string}
+     */
+    private function formatPackagePricing(LearningPackage $pkg): array
+    {
+        $priceVal = (float) $pkg->price;
+        $discountVal = (float) ($pkg->discount_price ?? 0);
+        $hasStrike = $discountVal > 0 && $discountVal !== $priceVal;
+        $finalVal = $hasStrike ? min($priceVal, $discountVal) : $priceVal;
+        $strikeVal = $hasStrike ? max($priceVal, $discountVal) : null;
+
+        return [
+            'price' => 'Rp '.number_format($finalVal, 0, ',', '.'),
+            'strike_price' => $strikeVal !== null ? 'Rp '.number_format($strikeVal, 0, ',', '.') : null,
+            'savings_label' => $strikeVal !== null ? 'Hemat Rp '.number_format($strikeVal - $finalVal, 0, ',', '.') : null,
+        ];
+    }
+
+    /**
+     * Build the structured learning_path array from a package's courses.
+     *
+     * @param  iterable<int, Course>  $courses
+     * @return array<int, array<string, mixed>>
+     */
+    private function formatPackageLearningPath(iterable $courses): array
+    {
+        return collect($courses)->values()->map(function ($course, $index) {
+            $modules = $course->modules ?? collect();
+            $totalLessons = $modules->sum(fn ($m) => $m->lessons ? $m->lessons->count() : 0);
+            $totalSeconds = $modules->sum(fn ($m) => $m->lessons ? $m->lessons->sum('duration_seconds') : 0);
+            $totalMinutes = round($totalSeconds / 60);
+
+            $milestones = $modules->map(function ($m) {
+                $lCount = $m->lessons ? $m->lessons->count() : 0;
+
+                return $m->title.($lCount > 0 ? " ({$lCount} Pelajaran)" : '');
+            })->values()->all();
+
+            $detailedModules = $modules->map(function ($m) {
+                return [
+                    'id' => $m->id,
+                    'title' => $m->title,
+                    'sort_order' => $m->sort_order,
+                    'lessons_count' => $m->lessons ? $m->lessons->count() : 0,
+                    'lessons' => ($m->lessons ?? collect())->map(function ($l) {
+                        return [
+                            'id' => $l->id,
+                            'title' => $l->title,
+                            'type' => $l->type,
+                            'duration_seconds' => $l->duration_seconds,
+                            'is_preview' => (bool) $l->is_preview,
+                        ];
+                    })->values()->all(),
+                ];
+            })->values()->all();
+
+            return [
+                'step_number' => $index + 1,
+                'phase' => 'Langkah '.($index + 1).' • '.($course->category ?: 'Materi Kursus'),
+                'title' => $course->title,
+                'course_id' => $course->id,
+                'course_slug' => $course->slug,
+                'category' => $course->category,
+                'instructor' => $course->display_instructor,
+                'thumbnail' => $course->thumbnail,
+                'description' => $course->description,
+                'duration' => $totalMinutes > 0 ? "~{$totalMinutes} Menit" : ($totalLessons > 0 ? "{$totalLessons} Materi" : 'Materi Terstruktur'),
+                'badge' => $course->is_popular ? 'Kursus Unggulan' : 'Materi Inti',
+                'total_modules' => $modules->count(),
+                'total_lessons' => $totalLessons,
+                'milestones' => $milestones,
+                'modules' => $detailedModules,
+            ];
+        })->all();
     }
 }

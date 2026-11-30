@@ -99,12 +99,12 @@ export default function CertificateModal({
           {/* Header: SkorPluss Brand Logo */}
           <div className="flex flex-col items-center mb-5 relative z-10">
             <img
-              src="/assets/skorpluss_logo_full.png"
+              src="/assets/logo-skorpluss.webp"
               alt="SkorPluss Learning Center - Bimbingan Belajar & Konsultasi Pendidikan"
               className="h-16 sm:h-20 md:h-24 w-auto object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] select-none"
             />
 
-            <div className="h-[1px] w-48 sm:w-64 bg-gradient-to-r from-transparent via-amber-400/70 to-transparent mt-3 mb-1" />
+            <div className="h-[1px] w-48 sm:w-64 bg-gradient-to-r from-transparent via-amber-400/70 to-transparent my-2" />
           </div>
 
           {/* Certificate Title */}

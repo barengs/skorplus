@@ -263,9 +263,9 @@ const DEFAULT_FAQS = [
 
 // ── Main Landing Page ─────────────────────────────────────────────────────────
 export default function LandingPage() {
-  const [data, setData] = useState(() => landingMemoryCache?.data || null);
-  const [settings, setSettings] = useState(() => landingMemoryCache?.settings || { app_name: 'SkorPluss', tagline: '' });
-  const [loading, setLoading] = useState(() => !landingMemoryCache?.data);
+  const [data, setData] = useState(null);
+  const [settings, setSettings] = useState({ app_name: 'SkorPluss', tagline: '' });
+  const [loading, setLoading] = useState(true);
   const [openFaqIndex, setOpenFaqIndex] = useState(-1);
   const { token } = useSelector((s) => s.auth);
   const location = useLocation();
@@ -467,7 +467,7 @@ export default function LandingPage() {
               <div className="absolute w-72 h-72 sm:w-96 sm:h-96 bg-gradient-to-tr from-blue-500/20 via-indigo-500/15 to-amber-400/20 rounded-full blur-3xl pointer-events-none" />
               <div className="relative group flex flex-col items-center">
                 <img
-                  src="/assets/Maskot_SKORPLUSS.png"
+                  src="/assets/Maskot_SKORPLUSS.webp"
                   alt="Maskot SkorPluss SPARK"
                   className="w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[410px] h-auto object-contain drop-shadow-[0_20px_35px_rgba(37,99,235,0.28)] transition-transform duration-500 group-hover:scale-[1.03] group-hover:-translate-y-1 select-none"
                 />
@@ -865,7 +865,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-14">
             <Badge color="blue" className="mb-4">FAQ · Tanya Jawab</Badge>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 mb-3">
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 mb-3">
               Pertanyaan yang Sering Diajukan
             </h2>
             <p className="text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
@@ -874,8 +874,7 @@ export default function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-            {/* Left Column: FAQ Accordion */}
-            <div className="lg:col-span-7 space-y-3.5">
+            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden bg-slate-50/80 dark:bg-slate-900/60">
               {(data?.faqs && data.faqs.length > 0 ? data.faqs : DEFAULT_FAQS).map((item, idx) => {
                 const isOpen = openFaqIndex === idx;
                 const question = item.question || item.q;
@@ -884,10 +883,10 @@ export default function LandingPage() {
                 return (
                   <div
                     key={idx}
-                    className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
+                    className={`transition-colors duration-200 ${
                       isOpen
-                        ? 'bg-white dark:bg-slate-900 border-blue-500/50 dark:border-blue-500/50 shadow-md shadow-blue-500/5'
-                        : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'bg-white dark:bg-slate-900'
+                        : 'hover:bg-white/70 dark:hover:bg-slate-900/80'
                     }`}
                   >
                     <button
@@ -896,7 +895,7 @@ export default function LandingPage() {
                       aria-expanded={isOpen}
                       className="w-full px-6 py-5 text-left flex items-center justify-between gap-4 cursor-pointer select-none"
                     >
-                      <span className={`font-bold text-base sm:text-lg transition-colors ${
+                      <span className={`font-bold text-sm sm:text-base transition-colors ${
                         isOpen ? 'text-blue-600 dark:text-blue-400' : 'text-slate-900 dark:text-slate-100'
                       }`}>
                         {question}
@@ -924,14 +923,12 @@ export default function LandingPage() {
               })}
             </div>
 
-            {/* Right Column: Ambassador Visual */}
             <div className="lg:col-span-5 lg:sticky lg:top-28 flex items-center justify-center relative">
-              {/* Decorative Aura */}
               <div className="absolute w-72 h-72 sm:w-96 sm:h-96 bg-gradient-to-tr from-blue-500/20 via-indigo-500/15 to-amber-400/20 rounded-full blur-3xl pointer-events-none" />
               <div className="relative group flex flex-col items-center">
                 <img
-                  src="/assets/faq-ambassador.png"
-                  alt="Konsultan Pendidikan SkorPluss Learning Center"
+                  src="/assets/faq-ambassador.webp"
+                  alt="Siswa SkorPluss Learning Center"
                   loading="lazy"
                   className="w-full max-w-[320px] sm:max-w-[380px] lg:max-w-[420px] h-auto object-contain drop-shadow-[0_20px_35px_rgba(15,23,42,0.16)] transition-transform duration-500 group-hover:scale-[1.02] select-none"
                 />
@@ -942,44 +939,40 @@ export default function LandingPage() {
       </section>
 
       {/* ── CTA ── */}
-      <section id="about" className="py-24 px-6 scroll-mt-20">
-        <div className="max-w-3xl mx-auto">
-          <div className="relative bg-gradient-to-br from-blue-600/20 via-violet-600/20 to-indigo-600/20 border border-blue-500/20 rounded-md p-10 text-center overflow-hidden">
-            <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute top-0 left-1/4 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl" />
-              <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-violet-500/10 rounded-full blur-3xl" />
-            </div>
-            <div className="relative">
-              <div className="text-5xl mb-4">🎯</div>
-              <h2 className="text-3xl font-black text-slate-900 dark:text-slate-100 mb-3">Siap Raih PTN Impian?</h2>
-              <p className="text-slate-600 dark:text-slate-400 mb-8 max-w-xl mx-auto">
-                Bergabung dengan 12.400+ siswa yang telah membuktikan efektivitas SkorPluss. Daftar sekarang dan dapatkan akses 7 hari gratis.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-4">
-                {token ? (
-                  <Link to="/dashboard">
-                    <Button size="lg" className="shadow-xl shadow-blue-500/30">
-                      Buka Dashboard Anda
-                    </Button>
-                  </Link>
-                ) : (
-                  <>
-                    <Link to="/daftar">
-                      <Button size="lg" className="shadow-xl shadow-blue-500/30">
-                        🚀 Daftar Sekarang — Gratis 7 Hari
-                      </Button>
-                    </Link>
-                    <Link to="/login">
-                      <Button variant="ghost" size="lg">Sudah punya akun? Masuk →</Button>
-                    </Link>
-                  </>
-                )}
-              </div>
-              <p className="text-xs text-slate-600 mt-6">
-                📞 CS: <a href="https://wa.me/6285152222007" target="_blank" rel="noopener noreferrer" className="hover:underline font-medium">085152222007</a> · Email: <a href="mailto:skorplusscenter@gmail.com" className="hover:underline font-medium">skorplusscenter@gmail.com</a> · Senin–Sabtu 08.00–21.00 WIB
-              </p>
-            </div>
+      <section id="about" className="relative py-24 px-6 bg-gradient-to-br from-blue-600/15 via-violet-600/15 to-indigo-600/15 dark:from-blue-950/60 dark:via-violet-950/50 dark:to-indigo-950/60 border-t border-slate-200/60 dark:border-slate-800/60 overflow-hidden scroll-mt-20">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-0 left-1/4 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-violet-500/10 rounded-full blur-3xl" />
+        </div>
+        <div className="relative max-w-3xl mx-auto text-center">
+          <div className="text-5xl mb-4">🎯</div>
+          <h2 className="text-3xl font-black text-slate-900 dark:text-slate-100 mb-3">Siap Raih PTN Impian?</h2>
+          <p className="text-slate-600 dark:text-slate-400 mb-8 max-w-xl mx-auto">
+            Bergabung dengan 12.400+ siswa yang telah membuktikan efektivitas SkorPluss. Daftar sekarang dan dapatkan akses 7 hari gratis.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            {token ? (
+              <Link to="/dashboard">
+                <Button size="lg" className="shadow-xl shadow-blue-500/30">
+                  Buka Dashboard Anda
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/daftar">
+                  <Button size="lg" className="shadow-xl shadow-blue-500/30">
+                    🚀 Daftar Sekarang — Gratis 7 Hari
+                  </Button>
+                </Link>
+                <Link to="/login">
+                  <Button variant="ghost" size="lg">Sudah punya akun? Masuk →</Button>
+                </Link>
+              </>
+            )}
           </div>
+          <p className="text-xs text-slate-600 mt-6">
+            📞 CS: <a href="https://wa.me/6285152222007" target="_blank" rel="noopener noreferrer" className="hover:underline font-medium">085152222007</a> · Email: <a href="mailto:skorplusscenter@gmail.com" className="hover:underline font-medium">skorplusscenter@gmail.com</a> · Senin–Sabtu 08.00–21.00 WIB
+          </p>
         </div>
       </section>
 

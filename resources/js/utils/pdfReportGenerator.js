@@ -325,7 +325,7 @@ export const printStudentReportPDF = (report) => {
       <div class="doc-container">
         <!-- Letterhead -->
         <div class="letterhead">
-          <img src="/assets/skorpluss_logo.png" alt="SkorPlus" class="letterhead-logo" onerror="this.style.display='none'" />
+          <img src="/assets/skorpluss_logo.webp" alt="SkorPlus" class="letterhead-logo" onerror="this.style.display='none'" />
           <div class="letterhead-text">
             <h1>SKORPLUS LEARNING CENTER</h1>
             <h2>Bimbingan Belajar & Konsultasi Akademik Kedinasan, UTBK-SNBT & Olimpiade</h2>
@@ -537,7 +537,7 @@ export const printCbtSessionDetailPDF = (sessionDetail) => {
       <div class="doc-container">
         <!-- Letterhead -->
         <div class="letterhead">
-          <img src="/assets/skorpluss_logo.png" alt="SkorPlus" class="letterhead-logo" onerror="this.style.display='none'" />
+          <img src="/assets/skorpluss_logo.webp" alt="SkorPlus" class="letterhead-logo" onerror="this.style.display='none'" />
           <div class="letterhead-text">
             <h1>SKORPLUS LEARNING CENTER</h1>
             <h2>Lembar Evaluasi & Analisis Jawaban CBT</h2>
@@ -671,7 +671,7 @@ export const printCbtSessionDetailPDF = (sessionDetail) => {
  */
 const renderLetterheadHtml = (docSubtitle = 'Laporan Eksekutif Analitik & Evaluasi Akademik') => `
   <div class="letterhead">
-    <img src="/assets/skorpluss_logo.png" alt="SkorPlus" class="letterhead-logo" onerror="this.style.display='none'" />
+    <img src="/assets/skorpluss_logo.webp" alt="SkorPlus" class="letterhead-logo" onerror="this.style.display='none'" />
     <div class="letterhead-text">
       <h1>SKORPLUS LEARNING CENTER</h1>
       <h2>${docSubtitle}</h2>

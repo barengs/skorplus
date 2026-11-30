@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Course;
+use App\Models\LearningPackage;
+use App\Models\Lesson;
+use App\Models\Module;
 use App\Models\Program;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -142,5 +145,60 @@ class CourseCatalogTest extends TestCase
         $this->assertNotEmpty($data['program']['learning_path']);
         $this->assertCount(1, $data['courses']);
         $this->assertEquals('TPS Intensif', $data['courses'][0]['title']);
+    }
+
+    public function test_program_detail_endpoint_returns_learning_package_details_matching_admin(): void
+    {
+        $course = Course::create([
+            'title' => 'Penalaran Umum Fondasi',
+            'slug' => 'penalaran-umum-fondasi',
+            'category' => 'TPS',
+            'is_active' => true,
+        ]);
+
+        $module = Module::create([
+            'course_id' => $course->id,
+            'title' => 'Bab 1: Logika Dasar',
+            'sort_order' => 1,
+        ]);
+
+        Lesson::create([
+            'module_id' => $module->id,
+            'title' => 'Pengantar Silogisme',
+            'type' => 'video',
+            'duration_seconds' => 600,
+            'sort_order' => 1,
+        ]);
+
+        $package = LearningPackage::create([
+            'name' => 'Paket SKORPLUSS FONDASI SMA 2027',
+            'slug' => 'paket-skorpluss-fondasi-sma-2027',
+            'description' => '<p>Bundling lengkap berisi Fase 1 dan Fase 2.</p>',
+            'price' => 400000,
+            'discount_price' => 550000,
+            'thumbnail' => '/storage/packages/fondasi.png',
+            'features' => ['Akses 6 Bulan', 'Modul PDF Lengkap'],
+            'cbt_quota' => 5,
+            'is_published' => true,
+        ]);
+        $package->courses()->attach($course->id, ['sort_order' => 1]);
+
+        $response = $this->getJson('/api/programs/paket-skorpluss-fondasi-sma-2027');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('program.name', 'Paket SKORPLUSS FONDASI SMA 2027')
+            ->assertJsonPath('program.description', '<p>Bundling lengkap berisi Fase 1 dan Fase 2.</p>')
+            ->assertJsonPath('program.thumbnail', '/storage/packages/fondasi.png')
+            ->assertJsonPath('program.price', 'Rp 400.000')
+            ->assertJsonPath('program.strike_price', 'Rp 550.000')
+            ->assertJsonPath('program.savings_label', 'Hemat Rp 150.000')
+            ->assertJsonPath('program.cbt_quota', 5)
+            ->assertJsonPath('program.features', ['Akses 6 Bulan', 'Modul PDF Lengkap']);
+
+        $learningPath = $response->json('program.learning_path');
+        $this->assertCount(1, $learningPath);
+        $this->assertEquals('Penalaran Umum Fondasi', $learningPath[0]['title']);
+        $this->assertEquals(1, $learningPath[0]['total_modules']);
+        $this->assertEquals(1, $learningPath[0]['total_lessons']);
     }
 }

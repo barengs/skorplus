@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -10,6 +10,160 @@ import StatCard from '../../molecules/StatCard';
 import Badge from '../../atoms/Badge';
 import Button from '../../atoms/Button';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+
+function TopCampusesTicker({ campuses }) {
+  const trackRef = useRef(null);
+  const pausedRef = useRef(false);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || !campuses || campuses.length <= 1) return;
+
+    let frameId;
+    let lastTime = performance.now();
+    const speedPxPerSec = 36;
+
+    const tick = (now) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (!pausedRef.current) {
+        el.scrollLeft += speedPxPerSec * dt;
+        const halfWidth = el.scrollWidth / 2;
+        if (halfWidth > 0 && el.scrollLeft >= halfWidth) {
+          el.scrollLeft -= halfWidth;
+        }
+      }
+      frameId = requestAnimationFrame(tick);
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [campuses]);
+
+  if (!campuses || campuses.length === 0) return null;
+
+  const items = campuses.length > 1 ? [...campuses, ...campuses] : campuses;
+
+  const scrollByAmount = (delta) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
+  return (
+    <div
+      className="space-y-3"
+      onMouseEnter={() => { pausedRef.current = true; }}
+      onMouseLeave={() => { pausedRef.current = false; }}
+      onTouchStart={() => { pausedRef.current = true; }}
+      onTouchEnd={() => { pausedRef.current = false; }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="font-bold text-slate-800 dark:text-slate-200 text-base sm:text-lg flex items-center gap-2">
+            <FontAwesomeIcon icon={['fas', 'building-columns']} className="text-blue-500" />
+            <span>Info Kampus Terbaik</span>
+          </h3>
+          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60">
+            Referensi PTN &amp; Target UTBK
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => scrollByAmount(-320)}
+            aria-label="Geser info kampus ke kiri"
+            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-blue-400 hover:text-blue-600 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <FontAwesomeIcon icon={['fas', 'chevron-left']} className="text-xs" />
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollByAmount(320)}
+            aria-label="Geser info kampus ke kanan"
+            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-blue-400 hover:text-blue-600 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <FontAwesomeIcon icon={['fas', 'chevron-right']} className="text-xs" />
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={trackRef}
+        className="flex gap-4 overflow-x-auto pb-1 scrollbar-none"
+        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+      >
+        {items.map((campus, idx) => (
+          <div
+            key={`${campus.id ?? campus.name}-${idx}`}
+            className="w-[290px] sm:w-[320px] shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs hover:border-blue-400 dark:hover:border-blue-500 transition-colors flex flex-col justify-between gap-2.5"
+          >
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-black px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300">
+                    #{campus.national_rank || idx + 1} Nasional
+                  </span>
+                  {campus.world_rank && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+                      {campus.world_rank}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  {campus.accreditation || 'Unggul'}
+                </span>
+              </div>
+
+              <div>
+                <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 leading-snug line-clamp-1">
+                  {campus.name}
+                  {campus.abbreviation ? ` (${campus.abbreviation})` : ''}
+                </h4>
+                {campus.location && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    📍 {campus.location}
+                  </p>
+                )}
+              </div>
+
+              {campus.highlight && (
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                  {campus.highlight}
+                </p>
+              )}
+            </div>
+
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+              {campus.favorite_majors && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">Prodi Favorit:</span> {campus.favorite_majors}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-amber-600 dark:text-amber-400">
+                  {campus.min_utbk_score ? `🎯 Target UTBK ≥ ${campus.min_utbk_score}` : '🎯 Jalur SNBP & SNBT'}
+                </span>
+                {campus.website_url && (
+                  <a
+                    href={campus.website_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+                  >
+                    Portal Resmi →
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const dispatch = useDispatch();
@@ -39,6 +193,7 @@ export default function DashboardPage() {
   const tutorStats = data?.tutor_stats;
   const recentSessions = data?.recent_sessions || [];
   const recentCourses = data?.recent_courses || [];
+  const topCampuses = data?.top_campuses || [];
 
 
   const [selectedProgram, setSelectedProgram] = useState(null);
@@ -1070,6 +1225,9 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* Running Top Campuses Ticker */}
+        <TopCampusesTicker campuses={topCampuses} />
+
         {/* E-Learning Progress */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -1349,11 +1507,14 @@ export default function DashboardPage() {
                   user.program.toLowerCase() === (prog.slug || '').toLowerCase() ||
                   user.program.toLowerCase() === (prog.name || '').toLowerCase()
                 ));
+                const plainDescription = prog.description
+                  ? prog.description.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim()
+                  : '';
 
                 return (
                   <div
                     key={prog.id}
-                    className={`relative rounded-2xl p-6 transition-all duration-300 flex flex-col justify-between cursor-pointer group ${
+                    className={`relative rounded-2xl transition-all duration-300 flex flex-col justify-between cursor-pointer group ${
                       isCurrent
                         ? 'bg-gradient-to-b from-blue-50/90 to-white dark:from-blue-950/30 dark:to-slate-900 border-2 border-blue-500 shadow-xl shadow-blue-500/10 dark:shadow-blue-500/5 hover:border-blue-600'
                         : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-lg hover:scale-[1.01]'
@@ -1366,83 +1527,86 @@ export default function DashboardPage() {
                   >
                     {/* Top Badge */}
                     {isCurrent ? (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-emerald-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
                         <span>✓</span> PROGRAM AKTIF ANDA
                       </div>
                     ) : prog.is_popular ? (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-blue-600 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
                         <span>⭐</span> PALING POPULER
                       </div>
                     ) : null}
 
-                    <div>
-                      {prog.thumbnail && (
-                        <div className="w-full aspect-[3/4] bg-slate-100 dark:bg-slate-800 rounded-xl relative overflow-hidden mb-4">
-                          <img
-                            src={prog.thumbnail}
-                            alt={prog.name}
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
+                    {/* Full-bleed Portrait Thumbnail */}
+                    {prog.thumbnail && (
+                      <div className="w-full aspect-[3/4] bg-slate-100 dark:bg-slate-800 rounded-t-2xl relative overflow-hidden shrink-0">
+                        <img
+                          src={prog.thumbnail}
+                          alt={prog.name}
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </div>
+                    )}
+
+                    <div className="p-6 flex-1 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-4">
+                          {!prog.thumbnail ? (
+                            <span className="text-3xl p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60">
+                              {prog.icon || '🚀'}
+                            </span>
+                          ) : <span />}
+                          <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/50">
+                            {prog.courses_count || 0} Kursus
+                          </span>
                         </div>
-                      )}
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-3xl p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60">
-                          {prog.icon || '🚀'}
-                        </span>
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700/50">
-                          {prog.courses_count || 0} Kursus
-                        </span>
+
+                        <h4 className="text-xl font-black text-slate-900 dark:text-white mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                          Program {prog.name}
+                        </h4>
+
+                        {plainDescription && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 line-clamp-2">{plainDescription}</p>
+                        )}
+
+                        <div className="flex items-baseline gap-1 mb-5">
+                          <span className="text-2xl font-black text-slate-900 dark:text-white">{prog.price}</span>
+                          <span className="text-xs text-slate-500">{prog.price_period || '/bulan'}</span>
+                        </div>
+
+                        <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 mb-6">
+                          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
+                            Fasilitas Unggulan:
+                          </p>
+                          <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                            {(prog.features || []).map((feat, fIdx) => (
+                              <li key={fIdx} className="flex items-start gap-2">
+                                <span className="text-emerald-500 font-bold shrink-0 mt-0.5">✓</span>
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       </div>
 
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mb-1">
-                        Program {prog.name}
-                      </h4>
-
-                      <div className="flex items-baseline gap-1 mb-5">
-                        <span className="text-2xl font-black text-slate-900 dark:text-white">{prog.price}</span>
-                        <span className="text-xs text-slate-500">{prog.price_period || '/bulan'}</span>
+                      {/* Action Button */}
+                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                        {isCurrent ? (
+                          <button
+                            disabled
+                            className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/50 cursor-default flex items-center justify-center gap-2"
+                          >
+                            <span>✓</span> Sedang Aktif Digunakan
+                          </button>
+                        ) : (
+                          <Button
+                            variant={prog.is_popular ? 'primary' : 'outline'}
+                            className="w-full text-xs font-bold cursor-pointer"
+                            onClick={() => setSelectedProgram(prog)}
+                          >
+                            Ambil / Daftar {prog.name}
+                          </Button>
+                        )}
                       </div>
-
-                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 mb-6">
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
-                          Fasilitas Unggulan:
-                        </p>
-                        <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
-                          {(prog.features || []).map((feat, fIdx) => (
-                            <li key={fIdx} className="flex items-start gap-2">
-                              <span className="text-emerald-500 font-bold shrink-0 mt-0.5">✓</span>
-                              <span>{feat}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                      <Link
-                        to={`/program/${prog.slug || prog.id}`}
-                        className="block w-full py-2 px-3 text-center rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      >
-                        Lihat Detail & Learning Path →
-                      </Link>
-
-                      {isCurrent ? (
-                        <button
-                          disabled
-                          className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/50 cursor-default flex items-center justify-center gap-2"
-                        >
-                          <span>✓</span> Sedang Aktif Digunakan
-                        </button>
-                      ) : (
-                        <Button
-                          variant={prog.is_popular ? 'primary' : 'outline'}
-                          className="w-full text-xs font-bold cursor-pointer"
-                          onClick={() => setSelectedProgram(prog)}
-                        >
-                          Ambil / Daftar {prog.name}
-                        </Button>
-                      )}
                     </div>
                   </div>
                 );

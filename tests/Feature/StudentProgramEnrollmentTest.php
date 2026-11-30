@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Course;
+use App\Models\LearningPackage;
 use App\Models\Program;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,5 +105,32 @@ class StudentProgramEnrollmentTest extends TestCase
             'user_id' => $student->id,
             'course_id' => $courseGaransi->id,
         ]);
+    }
+
+    public function test_student_dashboard_returns_learning_package_thumbnail_and_description(): void
+    {
+        LearningPackage::create([
+            'name' => 'Paket SKORPLUSS FONDASI SMA 2027',
+            'slug' => 'paket-skorpluss-fondasi-sma-2027',
+            'description' => '<p>Bundling lengkap berisi Fase 1 dan Fase 2.</p>',
+            'price' => 400000,
+            'thumbnail' => '/storage/packages/fondasi.png',
+            'features' => ['Akses 6 Bulan', 'Modul PDF Lengkap'],
+            'is_published' => true,
+        ]);
+
+        $student = User::factory()->create();
+        $student->assignRole('siswa');
+
+        $token = auth('api')->login($student);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/dashboard');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('dashboard_type', 'student')
+            ->assertJsonPath('available_programs.0.slug', 'paket-skorpluss-fondasi-sma-2027')
+            ->assertJsonPath('available_programs.0.thumbnail', '/storage/packages/fondasi.png')
+            ->assertJsonPath('available_programs.0.description', '<p>Bundling lengkap berisi Fase 1 dan Fase 2.</p>');
     }
 }
