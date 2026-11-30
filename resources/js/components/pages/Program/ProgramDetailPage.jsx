@@ -64,15 +64,17 @@ export default function ProgramDetailPage() {
   const fetchProgramDetail = async () => {
     try {
       setLoading(true);
-      const [resDetail] = await Promise.all([
-        axios.get(`/api/programs/${slug}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
-        }),
-        fetchProgramReviews(slug),
-      ]);
+      fetchProgramReviews(slug);
+      const resDetail = await axios.get(`/api/programs/${slug}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
 
       const data = resDetail.data;
-      setProgram(data.program);
+      setProgram((prev) => ({
+        ...data.program,
+        rating: data.program?.rating ?? prev?.rating ?? 0,
+        total_reviews: data.program?.total_reviews ?? prev?.total_reviews ?? 0,
+      }));
       setCourses(data.courses || []);
       setAllPrograms(data.all_programs || []);
       setUserCbtUsage(data.user_cbt_usage || null);
