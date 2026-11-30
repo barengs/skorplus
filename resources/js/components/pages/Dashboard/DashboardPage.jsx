@@ -675,61 +675,53 @@ export default function DashboardPage() {
 
                 {/* Kursus Mini KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Total Pendaftaran</span>
-                      <span className="text-blue-500 bg-blue-50 dark:bg-blue-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'user-graduate']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Total Pendaftaran</div>
+                      <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
+                        {loading ? '—' : courseStats?.total_enrollments ?? 0}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Siswa terdaftar di kelas</div>
                     </div>
-                    <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                      {loading ? '—' : courseStats?.total_enrollments ?? 0}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Siswa terdaftar di kelas</div>
+                    <FontAwesomeIcon icon={['fas', 'user-graduate']} className="text-3xl text-blue-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Kursus Selesai (100%)</span>
-                      <span className="text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'circle-check']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Kursus Selesai (100%)</div>
+                      <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                        {loading ? '—' : courseStats?.completed_enrollments ?? 0}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Sertifikat kelulusan tercapai</div>
                     </div>
-                    <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      {loading ? '—' : courseStats?.completed_enrollments ?? 0}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Sertifikat kelulusan tercapai</div>
+                    <FontAwesomeIcon icon={['fas', 'circle-check']} className="text-3xl text-emerald-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Rata-rata Progres</span>
-                      <span className="text-purple-500 bg-purple-50 dark:bg-purple-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'chart-simple']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-slate-500 text-xs mb-1">Rata-rata Progres</div>
+                      <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
+                        {loading ? '—' : `${courseStats?.avg_progress ?? 0}%`}
+                      </div>
+                      <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
+                        <div
+                          className="bg-purple-500 h-full rounded-full transition-all"
+                          style={{ width: `${Math.min(courseStats?.avg_progress ?? 0, 100)}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
-                      {loading ? '—' : `${courseStats?.avg_progress ?? 0}%`}
-                    </div>
-                    <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
-                      <div
-                        className="bg-purple-500 h-full rounded-full transition-all"
-                        style={{ width: `${Math.min(courseStats?.avg_progress ?? 0, 100)}%` }}
-                      />
-                    </div>
+                    <FontAwesomeIcon icon={['fas', 'chart-simple']} className="text-3xl text-purple-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Total Pelajaran</span>
-                      <span className="text-amber-500 bg-amber-50 dark:bg-amber-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'list-check']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Total Pelajaran</div>
+                      <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
+                        {loading ? '—' : courseStats?.total_lessons ?? 0}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Dalam {courseStats?.total_modules ?? 0} modul materi</div>
                     </div>
-                    <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                      {loading ? '—' : courseStats?.total_lessons ?? 0}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Dalam {courseStats?.total_modules ?? 0} modul materi</div>
+                    <FontAwesomeIcon icon={['fas', 'list-check']} className="text-3xl text-amber-500/80 shrink-0" />
                   </div>
                 </div>
 
@@ -892,56 +884,48 @@ export default function DashboardPage() {
 
                 {/* CBT Mini KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Rata-rata Nilai</span>
-                      <span className="text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'gauge-high']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Rata-rata Nilai</div>
+                      <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                        {loading ? '—' : (cbtStats?.avg_score ?? 0)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Dari seluruh sesi tryout selesai</div>
                     </div>
-                    <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      {loading ? '—' : (cbtStats?.avg_score ?? 0)}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Dari seluruh sesi tryout selesai</div>
+                    <FontAwesomeIcon icon={['fas', 'gauge-high']} className="text-3xl text-emerald-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Skor Tertinggi</span>
-                      <span className="text-purple-500 bg-purple-50 dark:bg-purple-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'trophy']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Skor Tertinggi</div>
+                      <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
+                        {loading ? '—' : (cbtStats?.highest_score ?? 0)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Nilai terendah: {cbtStats?.lowest_score ?? 0}</div>
                     </div>
-                    <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
-                      {loading ? '—' : (cbtStats?.highest_score ?? 0)}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Nilai terendah: {cbtStats?.lowest_score ?? 0}</div>
+                    <FontAwesomeIcon icon={['fas', 'trophy']} className="text-3xl text-purple-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Tingkat Kelulusan (≥70)</span>
-                      <span className="text-blue-500 bg-blue-50 dark:bg-blue-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'percent']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Tingkat Kelulusan (≥70)</div>
+                      <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
+                        {loading ? '—' : `${cbtStats?.pass_rate ?? 0}%`}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">{cbtStats?.completed_sessions ?? 0} sesi selesai dievaluasi</div>
                     </div>
-                    <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
-                      {loading ? '—' : `${cbtStats?.pass_rate ?? 0}%`}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">{cbtStats?.completed_sessions ?? 0} sesi selesai dievaluasi</div>
+                    <FontAwesomeIcon icon={['fas', 'percent']} className="text-3xl text-blue-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Bank Soal CBT</span>
-                      <span className="text-amber-500 bg-amber-50 dark:bg-amber-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'circle-question']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Bank Soal CBT</div>
+                      <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
+                        {loading ? '—' : (cbtStats?.total_questions ?? 0)} Soal
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Tersebar di {cbtStats?.total_exams ?? 0} paket ujian aktif</div>
                     </div>
-                    <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                      {loading ? '—' : (cbtStats?.total_questions ?? 0)} Soal
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Tersebar di {cbtStats?.total_exams ?? 0} paket ujian aktif</div>
+                    <FontAwesomeIcon icon={['fas', 'circle-question']} className="text-3xl text-amber-500/80 shrink-0" />
                   </div>
                 </div>
 
