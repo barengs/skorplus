@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Admin\AdminReportDashboardController;
 use App\Http\Controllers\Api\Admin\AdminRoleController;
 use App\Http\Controllers\Api\Admin\AdminSchoolController;
 use App\Http\Controllers\Api\Admin\AdminStudentReportController;
+use App\Http\Controllers\Api\Admin\AdminTopCampusController;
 use App\Http\Controllers\Api\Admin\FeatureController;
 use App\Http\Controllers\Api\Admin\LandingHeroController;
 use App\Http\Controllers\Api\Admin\LandingPromoController;
@@ -50,6 +51,7 @@ Route::get('courses/{course}/reviews', [ReviewController::class, 'courseReviews'
 Route::get('programs/{slug}/reviews', [ReviewController::class, 'programReviews']);
 Route::get('schools/public', [AdminSchoolController::class, 'publicList']);
 Route::get('class-levels', [AdminClassLevelController::class, 'publicList']);
+Route::get('top-campuses', [AdminTopCampusController::class, 'publicList']);
 
 // Public auth routes
 Route::prefix('auth')->group(function () {
@@ -128,6 +130,8 @@ Route::middleware('auth:api')->group(function () {
         Route::apiResource('roles', AdminRoleController::class);
         Route::apiResource('users', UserController::class);
         Route::apiResource('class-levels', AdminClassLevelController::class)->except(['show']);
+        Route::post('top-campuses/sync', [AdminTopCampusController::class, 'syncFromSource']);
+        Route::apiResource('top-campuses', AdminTopCampusController::class)->except(['show']);
         Route::apiResource('programs', ProgramController::class);
         Route::apiResource('testimonials', TestimonialController::class);
         Route::apiResource('features', FeatureController::class);

@@ -16,6 +16,7 @@ use App\Models\Module;
 use App\Models\Program;
 use App\Models\Question;
 use App\Models\School;
+use App\Models\TopCampus;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -194,6 +195,7 @@ class DashboardController extends Controller
                 'school' => $user->school,
             ],
             'available_programs' => $availablePrograms,
+            'top_campuses' => TopCampus::getActiveOrDefaults()->values(),
             'stats' => [
                 'total_sessions' => $totalSessions,
                 'best_score' => $bestScore,

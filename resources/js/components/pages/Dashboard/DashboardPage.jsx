@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -10,6 +10,160 @@ import StatCard from '../../molecules/StatCard';
 import Badge from '../../atoms/Badge';
 import Button from '../../atoms/Button';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+
+function TopCampusesTicker({ campuses }) {
+  const trackRef = useRef(null);
+  const pausedRef = useRef(false);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || !campuses || campuses.length <= 1) return;
+
+    let frameId;
+    let lastTime = performance.now();
+    const speedPxPerSec = 36;
+
+    const tick = (now) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (!pausedRef.current) {
+        el.scrollLeft += speedPxPerSec * dt;
+        const halfWidth = el.scrollWidth / 2;
+        if (halfWidth > 0 && el.scrollLeft >= halfWidth) {
+          el.scrollLeft -= halfWidth;
+        }
+      }
+      frameId = requestAnimationFrame(tick);
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [campuses]);
+
+  if (!campuses || campuses.length === 0) return null;
+
+  const items = campuses.length > 1 ? [...campuses, ...campuses] : campuses;
+
+  const scrollByAmount = (delta) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
+  return (
+    <div
+      className="space-y-3"
+      onMouseEnter={() => { pausedRef.current = true; }}
+      onMouseLeave={() => { pausedRef.current = false; }}
+      onTouchStart={() => { pausedRef.current = true; }}
+      onTouchEnd={() => { pausedRef.current = false; }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="font-bold text-slate-800 dark:text-slate-200 text-base sm:text-lg flex items-center gap-2">
+            <FontAwesomeIcon icon={['fas', 'building-columns']} className="text-blue-500" />
+            <span>Info Kampus Terbaik</span>
+          </h3>
+          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60">
+            Referensi PTN &amp; Target UTBK
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => scrollByAmount(-320)}
+            aria-label="Geser info kampus ke kiri"
+            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-blue-400 hover:text-blue-600 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <FontAwesomeIcon icon={['fas', 'chevron-left']} className="text-xs" />
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollByAmount(320)}
+            aria-label="Geser info kampus ke kanan"
+            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-blue-400 hover:text-blue-600 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <FontAwesomeIcon icon={['fas', 'chevron-right']} className="text-xs" />
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={trackRef}
+        className="flex gap-4 overflow-x-auto pb-1 scrollbar-none"
+        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+      >
+        {items.map((campus, idx) => (
+          <div
+            key={`${campus.id ?? campus.name}-${idx}`}
+            className="w-[290px] sm:w-[320px] shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs hover:border-blue-400 dark:hover:border-blue-500 transition-colors flex flex-col justify-between gap-2.5"
+          >
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-black px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300">
+                    #{campus.national_rank || idx + 1} Nasional
+                  </span>
+                  {campus.world_rank && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+                      {campus.world_rank}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  {campus.accreditation || 'Unggul'}
+                </span>
+              </div>
+
+              <div>
+                <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 leading-snug line-clamp-1">
+                  {campus.name}
+                  {campus.abbreviation ? ` (${campus.abbreviation})` : ''}
+                </h4>
+                {campus.location && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    📍 {campus.location}
+                  </p>
+                )}
+              </div>
+
+              {campus.highlight && (
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                  {campus.highlight}
+                </p>
+              )}
+            </div>
+
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+              {campus.favorite_majors && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">Prodi Favorit:</span> {campus.favorite_majors}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-amber-600 dark:text-amber-400">
+                  {campus.min_utbk_score ? `🎯 Target UTBK ≥ ${campus.min_utbk_score}` : '🎯 Jalur SNBP & SNBT'}
+                </span>
+                {campus.website_url && (
+                  <a
+                    href={campus.website_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+                  >
+                    Portal Resmi →
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const dispatch = useDispatch();
@@ -39,6 +193,7 @@ export default function DashboardPage() {
   const tutorStats = data?.tutor_stats;
   const recentSessions = data?.recent_sessions || [];
   const recentCourses = data?.recent_courses || [];
+  const topCampuses = data?.top_campuses || [];
 
 
   const [selectedProgram, setSelectedProgram] = useState(null);
@@ -1069,6 +1224,9 @@ export default function DashboardPage() {
             </a>
           </div>
         </div>
+
+        {/* Running Top Campuses Ticker */}
+        <TopCampusesTicker campuses={topCampuses} />
 
         {/* E-Learning Progress */}
         <div className="space-y-4">
