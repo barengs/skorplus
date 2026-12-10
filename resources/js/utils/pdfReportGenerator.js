@@ -325,9 +325,9 @@ export const printStudentReportPDF = (report) => {
       <div class="doc-container">
         <!-- Letterhead -->
         <div class="letterhead">
-          <img src="/assets/skorpluss_logo.webp" alt="SkorPlus" class="letterhead-logo" onerror="this.style.display='none'" />
+          <img src="/assets/skorpluss_logo.webp" alt="SkorPluss" class="letterhead-logo" onerror="this.style.display='none'" />
           <div class="letterhead-text">
-            <h1>SKORPLUS LEARNING CENTER</h1>
+            <h1>SKORPLUSS LEARNING CENTER</h1>
             <h2>Bimbingan Belajar & Konsultasi Akademik Kedinasan, UTBK-SNBT & Olimpiade</h2>
             <p>Jalan Pendidikan No. 45, Indonesia · Telp: 085152222007 · Email: skorplusscenter@gmail.com</p>
           </div>
@@ -501,7 +501,7 @@ export const printStudentReportPDF = (report) => {
           <div class="signature-box">
             <p>Diterbitkan pada: ${printDate}<br><strong>Kepala Program Akademik</strong></p>
             <div class="signature-space"></div>
-            <p><strong>SkorPlus Learning Center</strong></p>
+            <p><strong>SkorPluss Learning Center</strong></p>
           </div>
         </div>
       </div>
@@ -537,11 +537,11 @@ export const printCbtSessionDetailPDF = (sessionDetail) => {
       <div class="doc-container">
         <!-- Letterhead -->
         <div class="letterhead">
-          <img src="/assets/skorpluss_logo.webp" alt="SkorPlus" class="letterhead-logo" onerror="this.style.display='none'" />
+          <img src="/assets/skorpluss_logo.webp" alt="SkorPluss" class="letterhead-logo" onerror="this.style.display='none'" />
           <div class="letterhead-text">
-            <h1>SKORPLUS LEARNING CENTER</h1>
+            <h1>SKORPLUSS LEARNING CENTER</h1>
             <h2>Lembar Evaluasi & Analisis Jawaban CBT</h2>
-            <p>Platform Bimbingan & Tryout CBT UTBK SNBT Mandiri · https://skorplus.id</p>
+            <p>Platform Bimbingan & Tryout CBT UTBK SNBT Mandiri · https://skorpluss.id</p>
           </div>
         </div>
         <div class="letterhead-line2"></div>
@@ -655,7 +655,7 @@ export const printCbtSessionDetailPDF = (sessionDetail) => {
           <div class="signature-box">
             <p>Dicetak pada: ${printDate}<br><strong>Admin / Penguji CBT</strong></p>
             <div class="signature-space"></div>
-            <p><strong>SkorPlus Learning Center</strong></p>
+            <p><strong>SkorPluss Learning Center</strong></p>
           </div>
         </div>
       </div>
@@ -671,9 +671,9 @@ export const printCbtSessionDetailPDF = (sessionDetail) => {
  */
 const renderLetterheadHtml = (docSubtitle = 'Laporan Eksekutif Analitik & Evaluasi Akademik') => `
   <div class="letterhead">
-    <img src="/assets/skorpluss_logo.webp" alt="SkorPlus" class="letterhead-logo" onerror="this.style.display='none'" />
+    <img src="/assets/skorpluss_logo.webp" alt="SkorPluss" class="letterhead-logo" onerror="this.style.display='none'" />
     <div class="letterhead-text">
-      <h1>SKORPLUS LEARNING CENTER</h1>
+      <h1>SKORPLUSS LEARNING CENTER</h1>
       <h2>${docSubtitle}</h2>
       <p>Jalan Pendidikan No. 45, Indonesia · Telp: 085152222007 · Email: skorplusscenter@gmail.com</p>
     </div>
@@ -690,7 +690,7 @@ const renderSignaturesHtml = (
   leftDept = 'Divisi Asesmen & Litbang',
   rightTitle = 'Mengetahui & Menyetujui,',
   rightRole = 'Direktur Utama / Pimpinan',
-  rightDept = 'SkorPlus Learning Center'
+  rightDept = 'SkorPluss Learning Center'
 ) => {
   const printDate = new Date().toLocaleDateString('id-ID', {
     day: 'numeric',
@@ -735,7 +735,7 @@ export const printExecutiveSummaryPDF = (dashboardData) => {
     <html lang="id">
     <head>
       <meta charset="UTF-8">
-      <title>Laporan Ringkasan Eksekutif - SkorPlus</title>
+      <title>Laporan Ringkasan Eksekutif - SkorPluss</title>
       <style>${getBaseStyles()}</style>
     </head>
     <body>
@@ -870,7 +870,7 @@ export const printSchoolAnalyticsPDF = (schoolsData, dashboardData) => {
     <html lang="id">
     <head>
       <meta charset="UTF-8">
-      <title>Laporan Analitik Mitra Sekolah - SkorPlus</title>
+      <title>Laporan Analitik Mitra Sekolah - SkorPluss</title>
       <style>${getBaseStyles()}</style>
     </head>
     <body>
@@ -964,7 +964,7 @@ export const printCbtAnalyticsPDF = (cbtData, dashboardData) => {
     <html lang="id">
     <head>
       <meta charset="UTF-8">
-      <title>Laporan Analitik Ujian CBT - SkorPlus</title>
+      <title>Laporan Analitik Ujian CBT - SkorPluss</title>
       <style>${getBaseStyles()}</style>
     </head>
     <body>
@@ -1105,7 +1105,7 @@ export const printMaterialsAnalyticsPDF = (materialsData, dashboardData) => {
     <html lang="id">
     <head>
       <meta charset="UTF-8">
-      <title>Laporan Analitik Materi Pembelajaran - SkorPlus</title>
+      <title>Laporan Analitik Materi Pembelajaran - SkorPluss</title>
       <style>${getBaseStyles()}</style>
     </head>
     <body>
@@ -1114,7 +1114,7 @@ export const printMaterialsAnalyticsPDF = (materialsData, dashboardData) => {
 
         <div class="doc-title">
           <h3>Analisis Kinerja Materi & Efektivitas Belajar</h3>
-          <p>Tanggal Evaluasi: ${printDate} · Diterbitkan oleh SkorPlus Learning Center</p>
+          <p>Tanggal Evaluasi: ${printDate} · Diterbitkan oleh SkorPluss Learning Center</p>
         </div>
 
         <!-- Metric KPI Cards -->
@@ -1343,7 +1343,7 @@ export const printSchoolStudentsPDF = (school, students = []) => {
           school.name || 'Sekolah Mitra',
           'Mengetahui,',
           'Direktur Akademik & Kemahasiswaan',
-          'SkorPlus Learning Center'
+          'SkorPluss Learning Center'
         )}
       </div>
     </body>
@@ -1393,7 +1393,7 @@ export const printComprehensiveAnalyticsPDF = (dashboardData, studentsList = [],
     <html lang="id">
     <head>
       <meta charset="UTF-8">
-      <title>Laporan Analitik Komprehensif - SkorPlus Learning Center</title>
+      <title>Laporan Analitik Komprehensif - SkorPluss Learning Center</title>
       <style>${getBaseStyles()}</style>
     </head>
     <body>
