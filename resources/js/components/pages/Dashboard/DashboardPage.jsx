@@ -1182,7 +1182,7 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-900 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/80 shadow-sm transition-all"
             >
               <span>⭐</span>
-              <span>Pilihan Program Belajar</span>
+              <span>Preview Paket Belajar</span>
               <span>↓</span>
             </a>
           </div>
@@ -1450,13 +1450,13 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50 mb-2">
-                  <span>✨</span> Penawaran Program Bimbel
+                  <span>✨</span> Preview Paket Belajar
                 </div>
                 <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                  Pilihan Program & Jalur Belajar
+                  Preview Paket Program Belajar
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-                  Lihat rincian kurikulum materi, simulasi CBT IRT, dan informasi paket belajar Anda. Pendaftaran paket dikelola oleh Admin Sekolah setelah konfirmasi pembayaran.
+                  Lihat rincian kurikulum materi, simulasi CBT IRT, dan informasi paket belajar Anda. Pendaftaran paket hanya dapat dilakukan melalui Admin Sekolah setelah pembayaran terverifikasi.
                 </p>
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 shrink-0">
@@ -1464,12 +1464,18 @@ export default function DashboardPage() {
               </div>
             </div>
 
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+              <FontAwesomeIcon icon={['fas', 'circle-info']} className="text-amber-500 mt-0.5 shrink-0" />
+              <span>
+                <strong>Mode Preview:</strong> Siswa tidak dapat mendaftar paket secara langsung sebelum pembayaran. Pendaftaran dan aktivasi paket dilakukan oleh <strong>Admin Sekolah</strong> terdaftar setelah konfirmasi pembayaran.
+              </span>
+            </div>
+
             <div className="grid md:grid-cols-3 gap-6">
               {availablePrograms.map((prog) => {
-                const isCurrent = prog.is_current || (user?.program && (
-                  user.program.toLowerCase() === (prog.slug || '').toLowerCase() ||
-                  user.program.toLowerCase() === (prog.name || '').toLowerCase()
-                ));
+                const isCurrent = Boolean(prog.is_current);
+                const isPendingPayment = prog.school_package_status === 'pending_payment' || prog.payment_status === 'pending_verification';
+                const isRejected = prog.school_package_status === 'rejected' || prog.payment_status === 'rejected';
                 const plainDescription = prog.description
                   ? prog.description.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim()
                   : '';
@@ -1491,13 +1497,21 @@ export default function DashboardPage() {
                     {/* Top Badge */}
                     {isCurrent ? (
                       <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-emerald-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
-                        <span>✓</span> PROGRAM AKTIF ANDA
+                        <span>✓</span> PAKET AKTIF SEKOLAH ANDA
                       </div>
-                    ) : prog.is_popular ? (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-blue-600 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
-                        <span>⭐</span> PALING POPULER
+                    ) : isPendingPayment ? (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-amber-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                        <span>⏳</span> MENUNGGU VERIFIKASI PEMBAYARAN
                       </div>
-                    ) : null}
+                    ) : isRejected ? (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-red-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                        <span>✕</span> PEMBAYARAN DITOLAK
+                      </div>
+                    ) : (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-slate-800/90 dark:bg-slate-700 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                        MODE PREVIEW
+                      </div>
+                    )}
 
                     {/* Full-bleed Portrait Thumbnail */}
                     {prog.thumbnail && (
@@ -1555,12 +1569,20 @@ export default function DashboardPage() {
                       <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
                         {isCurrent ? (
                           <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/50 flex items-center justify-center gap-2">
-                            <span>✓</span> Sedang Aktif Digunakan
+                            <span>✓</span> Aktif Digunakan (Terverifikasi)
+                          </div>
+                        ) : isPendingPayment ? (
+                          <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center gap-2">
+                            <span>⏳</span> Menunggu Verifikasi Pembayaran Admin
+                          </div>
+                        ) : isRejected ? (
+                          <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60 flex items-center justify-center gap-2">
+                            <span>✕</span> Perlu Konfirmasi Ulang Admin Sekolah
                           </div>
                         ) : (
                           <div className="flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
-                            <span className="text-slate-500 dark:text-slate-400 font-medium">Preview Paket</span>
-                            <span className="group-hover:translate-x-0.5 transition-transform">Lihat Detail →</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">Daftar via Admin Sekolah</span>
+                            <span className="group-hover:translate-x-0.5 transition-transform">Lihat Preview →</span>
                           </div>
                         )}
                       </div>

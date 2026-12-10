@@ -346,4 +346,83 @@ class StudentProgramEnrollmentTest extends TestCase
             ->assertJsonPath('available_programs.0.thumbnail', '/storage/packages/fondasi.png')
             ->assertJsonPath('available_programs.0.description', '<p>Bundling lengkap berisi Fase 1 dan Fase 2.</p>');
     }
+
+    public function test_student_dashboard_enforces_preview_only_and_requires_paid_school_package_for_activation(): void
+    {
+        $package = LearningPackage::create([
+            'name' => 'Paket Intensif Paid Only',
+            'slug' => 'paket-intensif-paid-only',
+            'price' => 950000,
+            'is_published' => true,
+        ]);
+
+        $course = Course::create([
+            'title' => 'TPS Penalaran Umum Terpadu',
+            'slug' => 'tps-penalaran-umum-terpadu',
+            'category' => 'UTBK',
+            'is_active' => true,
+        ]);
+        $package->courses()->attach($course->id);
+
+        $school = School::create([
+            'name' => 'SMAN 4 Verifikasi',
+            'npsn' => '40404040',
+        ]);
+
+        $schoolPackage = SchoolLearningPackage::create([
+            'school_id' => $school->id,
+            'learning_package_id' => $package->id,
+            'status' => 'pending_payment',
+            'payment_status' => 'pending_verification',
+            'payment_reference' => 'TRF-PENDING-100',
+        ]);
+
+        $student = User::factory()->create([
+            'school_id' => $school->id,
+            'program' => $package->name,
+        ]);
+        $student->assignRole('siswa');
+
+        // 1. Before payment is verified, dashboard shows preview-only & pending status, NOT active, NO auto-enroll
+        $this->actingAs($student, 'api')
+            ->getJson('/api/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('enrollment_policy.can_enroll', false)
+            ->assertJsonPath('enrollment_policy.is_preview_only', true)
+            ->assertJsonPath('enrollment_policy.allowed_role', 'admin_sekolah')
+            ->assertJsonPath('available_programs.0.can_enroll', false)
+            ->assertJsonPath('available_programs.0.is_preview_only', true)
+            ->assertJsonPath('available_programs.0.is_current', false)
+            ->assertJsonPath('available_programs.0.school_package_status', 'pending_payment')
+            ->assertJsonPath('available_programs.0.payment_status', 'pending_verification');
+
+        $this->assertDatabaseMissing('course_enrollments', [
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+        ]);
+
+        // 2. After payment is approved/paid & active, package becomes current and course auto-enrolls
+        $schoolPackage->update([
+            'status' => 'active',
+            'payment_status' => 'paid',
+            'current_contract_number' => 'KTR-PAID-4040',
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addYear()->toDateString(),
+            'paid_at' => now(),
+        ]);
+
+        $this->actingAs($student, 'api')
+            ->getJson('/api/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('available_programs.0.is_current', true)
+            ->assertJsonPath('available_programs.0.can_enroll', false)
+            ->assertJsonPath('available_programs.0.is_preview_only', true)
+            ->assertJsonPath('available_programs.0.school_package_status', 'active')
+            ->assertJsonPath('available_programs.0.payment_status', 'paid');
+
+        $this->assertDatabaseHas('course_enrollments', [
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+        ]);
+    }
 }
