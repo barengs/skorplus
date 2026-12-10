@@ -1,10 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 
-export default function Logo({ collapsed = false, href = '/', size = 'md' }) {
+export default function Logo({ collapsed = false, href = '/', size = 'md', variant = 'default' }) {
   const isLg = size === 'lg';
+  const useNavbarBrand = isLg || variant === 'navbar';
 
-  if (!isLg && !collapsed) {
+  if (!useNavbarBrand && !collapsed) {
     return (
       <Link to={href} className="flex items-center group no-underline">
         <img
