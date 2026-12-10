@@ -500,9 +500,11 @@ export default function LandingPage() {
         <section id="program" className="pt-4 pb-24 px-6 scroll-mt-20">
           <div className="max-w-6xl mx-auto">
             <div className="text-center mb-14">
-              <Badge color="violet" className="mb-4">Program Belajar</Badge>
+              <Badge color="violet" className="mb-4">Preview Paket Belajar</Badge>
               <h2 className="text-4xl font-black text-slate-900 dark:text-slate-100 mb-3">Pilih Paket yang Tepat</h2>
-              <p className="text-slate-600 dark:text-slate-400 max-w-xl mx-auto">Semua paket sudah termasuk akses CBT, forum tutor, dan dashboard analitik. Upgrade kapan saja.</p>
+              <p className="text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
+                Lihat rincian kurikulum, kuota CBT, dan fasilitas tiap paket. Pendaftaran program hanya dapat dilakukan melalui akun Admin Sekolah terdaftar setelah konfirmasi pembayaran.
+              </p>
             </div>
 
             <div className="relative group max-w-[1200px] mx-auto">
@@ -591,6 +593,10 @@ export default function LandingPage() {
                             </li>
                           )}
                         </ul>
+                        <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
+                          <span>Preview Paket</span>
+                          <span>Lihat Detail →</span>
+                        </div>
                       </div>
                     </Link>
                   );

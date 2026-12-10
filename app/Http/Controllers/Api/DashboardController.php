@@ -16,6 +16,7 @@ use App\Models\Module;
 use App\Models\Program;
 use App\Models\Question;
 use App\Models\School;
+use App\Models\SchoolLearningPackage;
 use App\Models\Setting;
 use App\Models\TopCampus;
 use App\Models\User;
@@ -48,7 +49,13 @@ class DashboardController extends Controller
 
     private function studentDashboard($user): JsonResponse
     {
-        // Auto-enroll/sync active courses under student's program if assigned
+        $schoolPackages = $user->school_id
+            ? SchoolLearningPackage::where('school_id', $user->school_id)
+                ->get()
+                ->keyBy('learning_package_id')
+            : collect();
+
+        // Auto-enroll/sync active courses only when school's package is paid & active (or legacy non-school program)
         if (! empty($user->program)) {
             $learningPkg = LearningPackage::where('is_published', true)
                 ->where(function ($q) use ($user) {
@@ -60,7 +67,18 @@ class DashboardController extends Controller
                 ->first();
 
             if ($learningPkg) {
-                $courses = $learningPkg->courses()->where('is_active', true)->get();
+                if ($user->school_id) {
+                    $schoolPkg = $schoolPackages->get($learningPkg->id);
+                    $hasPaidActivePackage = $schoolPkg
+                        && $schoolPkg->status === 'active'
+                        && $schoolPkg->payment_status === 'paid'
+                        && ! $schoolPkg->is_expired;
+                    $courses = $hasPaidActivePackage
+                        ? $learningPkg->courses()->where('is_active', true)->get()
+                        : collect();
+                } else {
+                    $courses = $learningPkg->courses()->where('is_active', true)->get();
+                }
             } else {
                 $legacyProg = Program::where('is_active', true)
                     ->where(function ($q) use ($user) {
@@ -134,9 +152,19 @@ class DashboardController extends Controller
             ->get();
 
         if ($publishedPackages->isNotEmpty()) {
-            $availablePrograms = $publishedPackages->map(function ($p) use ($user) {
-                $isCurrent = strtolower($user->program ?? '') === strtolower($p->slug)
-                    || strtolower($user->program ?? '') === strtolower($p->name);
+            $availablePrograms = $publishedPackages->map(function ($p) use ($user, $schoolPackages) {
+                $schoolPkg = $schoolPackages->get($p->id);
+                if ($user->school_id) {
+                    $isCurrent = (bool) (
+                        $schoolPkg
+                        && $schoolPkg->status === 'active'
+                        && $schoolPkg->payment_status === 'paid'
+                        && ! $schoolPkg->is_expired
+                    );
+                } else {
+                    $isCurrent = strtolower($user->program ?? '') === strtolower($p->slug)
+                        || strtolower($user->program ?? '') === strtolower($p->name);
+                }
 
                 return [
                     'id' => $p->id,
@@ -150,6 +178,10 @@ class DashboardController extends Controller
                     'courses_count' => $p->courses_count,
                     'features' => is_array($p->features) ? $p->features : [],
                     'is_current' => $isCurrent,
+                    'can_enroll' => false,
+                    'is_preview_only' => true,
+                    'school_package_status' => $schoolPkg?->status,
+                    'payment_status' => $schoolPkg?->payment_status,
                     'is_popular' => false,
                 ];
             });
@@ -176,6 +208,10 @@ class DashboardController extends Controller
                         'courses_count' => $p->courses_count,
                         'features' => is_array($p->features) ? $p->features : [],
                         'is_current' => $isCurrent,
+                        'can_enroll' => false,
+                        'is_preview_only' => true,
+                        'school_package_status' => null,
+                        'payment_status' => null,
                         'is_popular' => (bool) $p->is_popular,
                     ];
                 });
@@ -196,6 +232,13 @@ class DashboardController extends Controller
                 'school' => $user->school,
             ],
             'available_programs' => $availablePrograms,
+            'enrollment_policy' => [
+                'can_enroll' => false,
+                'is_preview_only' => true,
+                'allowed_role' => 'admin_sekolah',
+                'requires_payment' => true,
+                'message' => 'Pendaftaran paket hanya dapat dilakukan oleh Admin Sekolah terdaftar setelah verifikasi pembayaran.',
+            ],
             'top_campuses' => TopCampus::getActiveOrDefaults()->values(),
             'stats' => [
                 'total_sessions' => $totalSessions,
@@ -210,76 +253,9 @@ class DashboardController extends Controller
 
     public function enrollProgram(Request $request): JsonResponse
     {
-        $request->validate([
-            'program_id' => 'required',
-        ]);
-
-        $user = auth('api')->user();
-        if (! $user) {
-            return response()->json(['message' => 'Unauthorized'], 401);
-        }
-
-        $learningPkg = LearningPackage::where('is_published', true)
-            ->where(function ($q) use ($request) {
-                $q->where('id', $request->program_id)
-                    ->orWhere('slug', $request->program_id);
-            })
-            ->first();
-
-        if ($learningPkg) {
-            $user->program = $learningPkg->name;
-            $user->save();
-            $courses = $learningPkg->courses()->where('is_active', true)->get();
-            $enrolledProgram = $learningPkg;
-        } else {
-            $legacyProg = Program::where('is_active', true)
-                ->where(function ($q) use ($request) {
-                    $q->where('id', $request->program_id)
-                        ->orWhere('slug', $request->program_id);
-                })
-                ->firstOrFail();
-
-            $user->program = strtolower($legacyProg->slug ?: $legacyProg->name);
-            $user->save();
-            $courses = Course::where('is_active', true)
-                ->where(function ($q) use ($legacyProg) {
-                    $q->where('program_id', $legacyProg->id)
-                        ->orWhere('program_name', $legacyProg->name)
-                        ->orWhereRaw('LOWER(program_name) = ?', [strtolower($legacyProg->slug)]);
-                })
-                ->get();
-            $enrolledProgram = $legacyProg;
-        }
-
-        $enrolledCount = 0;
-        foreach ($courses as $course) {
-            $totalLessons = $course->modules()->withCount('lessons')->get()->sum('lessons_count');
-            CourseEnrollment::firstOrCreate(
-                ['user_id' => $user->id, 'course_id' => $course->id],
-                ['total_lessons' => $totalLessons]
-            );
-            $enrolledCount++;
-        }
-
         return response()->json([
-            'message' => "Selamat! Anda berhasil mengambil Program {$enrolledProgram->name}.",
-            'program' => [
-                'id' => $enrolledProgram->id,
-                'name' => $enrolledProgram->name,
-                'slug' => $enrolledProgram->slug,
-            ],
-            'enrolled_courses_count' => $enrolledCount,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'role' => $user->roles->first()?->name,
-                'program' => $user->program,
-                'nisn' => $user->nisn,
-                'school' => $user->school,
-            ],
-        ]);
-
+            'message' => 'Pendaftaran program tidak dapat dilakukan sebelum pembayaran. Saat ini hanya Admin Sekolah terdaftar yang dapat mendaftarkan program melalui halaman pendaftaran program sekolah.',
+        ], 403);
     }
 
     private function tutorDashboard($user): JsonResponse

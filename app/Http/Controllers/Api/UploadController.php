@@ -99,6 +99,47 @@ class UploadController extends Controller
         ], 201);
     }
 
+    public function uploadPaymentProof(Request $request)
+    {
+        $user = $request->user();
+        if (! $user || (! $user->hasRole('admin_sekolah') && ! $user->hasRole('admin'))) {
+            return response()->json([
+                'message' => 'Hanya Admin Sekolah atau Admin yang dapat mengunggah bukti pembayaran.',
+            ], 403);
+        }
+
+        $file = $request->file('file') ?? $request->file('payment_proof') ?? $request->file('image');
+
+        if (! $file) {
+            return response()->json([
+                'message' => 'The file field is required.',
+                'errors' => ['file' => ['The file field is required.']],
+            ], 422);
+        }
+
+        $validator = Validator::make(['file' => $file], [
+            'file' => 'required|file|mimes:webp,jpeg,png,jpg,pdf|max:10240',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $extension = strtolower($file->getClientOriginalExtension());
+        if ($extension === 'pdf') {
+            $filename = Str::uuid().'.pdf';
+            $path = $file->storeAs('payment-proofs/'.date('Y/m'), $filename, 'public');
+        } else {
+            $path = $this->storeAsWebp($file, 'payment-proofs');
+        }
+
+        return response()->json([
+            'success' => true,
+            'url' => asset('storage/'.$path),
+            'filename' => basename($path),
+        ], 201);
+    }
+
     /**
      * Convert an uploaded image to WebP format and save to public storage.
      */

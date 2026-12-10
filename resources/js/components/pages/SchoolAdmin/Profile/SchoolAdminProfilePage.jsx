@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import AppLayout from '../../../templates/AppLayout';
 import Button from '../../../atoms/Button';
 import Input from '../../../atoms/Input';
@@ -10,7 +11,14 @@ import SchoolAdminPackagesTab from './SchoolAdminPackagesTab';
 import { compressImageToFile } from '../../../../utils/imageCompressor';
 
 export default function SchoolAdminProfilePage() {
-  const [activeTab, setActiveTab] = useState('profile');
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') === 'packages' ? 'packages' : 'profile');
+
+  useEffect(() => {
+    if (searchParams.get('tab') === 'packages') {
+      setActiveTab('packages');
+    }
+  }, [searchParams]);
   const [school, setSchool] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

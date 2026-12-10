@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import api from '../../../services/api';
 import { LandingNav } from '../Landing/LandingPage';
 import Logo from '../../atoms/Logo';
 import Button from '../../atoms/Button';
@@ -27,6 +28,19 @@ export default function ProgramDetailPage() {
   const [reviews, setReviews] = useState([]);
   const [userReview, setUserReview] = useState(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const [enrollmentAccess, setEnrollmentAccess] = useState(null);
+  const [schoolEnrollment, setSchoolEnrollment] = useState(null);
+  const [showEnrollModal, setShowEnrollModal] = useState(false);
+  const [enrollForm, setEnrollForm] = useState({
+    payment_reference: '',
+    payment_proof: '',
+    max_students: '',
+    payment_notes: '',
+  });
+  const [enrolling, setEnrolling] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
+
+  const isSchoolAdmin = Boolean(token && user?.roles?.includes('admin_sekolah'));
 
   const toggleModuleAccordion = (key) => {
     setExpandedModules((prev) => ({
@@ -59,7 +73,7 @@ export default function ProgramDetailPage() {
   useEffect(() => {
     fetchProgramDetail();
     window.scrollTo(0, 0);
-  }, [slug]);
+  }, [slug, token]);
 
   const fetchProgramDetail = async () => {
     try {
@@ -78,11 +92,57 @@ export default function ProgramDetailPage() {
       setCourses(data.courses || []);
       setAllPrograms(data.all_programs || []);
       setUserCbtUsage(data.user_cbt_usage || null);
+      setEnrollmentAccess(data.enrollment_access || null);
+      setSchoolEnrollment(data.school_enrollment || null);
     } catch (err) {
       console.error('Failed to load program detail:', err);
       toast.error('Gagal memuat detail program');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUploadProof = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingProof(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await api.post('/upload/payment-proof', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setEnrollForm((prev) => ({ ...prev, payment_proof: res.data.url }));
+      toast.success('Bukti pembayaran berhasil diunggah!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Gagal mengunggah bukti pembayaran.');
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
+  const handleSchoolEnroll = async (e) => {
+    e.preventDefault();
+    if (!enrollmentAccess?.learning_package_id) return;
+    setEnrolling(true);
+    try {
+      const payload = {
+        learning_package_id: enrollmentAccess.learning_package_id,
+        payment_reference: enrollForm.payment_reference.trim(),
+        payment_proof: enrollForm.payment_proof || null,
+        max_students: enrollForm.max_students ? Number(enrollForm.max_students) : null,
+        payment_notes: enrollForm.payment_notes.trim() || null,
+      };
+      const res = await api.post('/school-admin/packages/enroll', payload);
+      toast.success(res.data?.message || 'Pengajuan pendaftaran paket berhasil dikirim.');
+      setShowEnrollModal(false);
+      setEnrollForm({ payment_reference: '', payment_proof: '', max_students: '', payment_notes: '' });
+      fetchProgramDetail();
+    } catch (err) {
+      const firstErr = err.response?.data?.errors ? Object.values(err.response.data.errors).flat()[0] : null;
+      toast.error(firstErr || err.response?.data?.message || 'Gagal mendaftarkan paket.');
+    } finally {
+      setEnrolling(false);
     }
   };
 
@@ -248,30 +308,81 @@ export default function ProgramDetailPage() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 pt-4">
-                {token ? (
-                  <Link
-                    to="/dashboard"
-                    className="px-6 py-3 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/30 transition-all"
-                  >
-                    Buka Dashboard Siswa →
-                  </Link>
+              <div className="space-y-3 pt-4">
+                {isSchoolAdmin && enrollmentAccess?.learning_package_id ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    {schoolEnrollment?.status === 'active' && schoolEnrollment?.payment_status === 'paid' ? (
+                      <>
+                        <span className="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                          ✓ Paket Aktif di Sekolah Anda
+                        </span>
+                        <Link
+                          to="/school-admin/profile?tab=packages"
+                          className="px-6 py-3 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/30 transition-all"
+                        >
+                          Kelola Paket Sekolah →
+                        </Link>
+                      </>
+                    ) : schoolEnrollment?.status === 'pending_payment' ? (
+                      <>
+                        <span className="px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                          ⏳ Menunggu Verifikasi Pembayaran
+                        </span>
+                        <Link
+                          to="/school-admin/profile?tab=packages"
+                          className="px-6 py-3 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/30 transition-all"
+                        >
+                          Lihat Status Pendaftaran →
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setShowEnrollModal(true)}
+                          className="px-6 py-3 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/30 transition-all cursor-pointer"
+                        >
+                          Daftarkan Program untuk Sekolah
+                        </button>
+                        {schoolEnrollment?.status === 'rejected' && (
+                          <span className="px-3 py-2 rounded-xl text-xs font-semibold bg-red-500/20 text-red-200 border border-red-500/30">
+                            Pengajuan sebelumnya ditolak: {schoolEnrollment.payment_notes || 'Periksa bukti pembayaran'}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
                 ) : (
                   <>
-                    <Link
-                      to="/daftar"
-                      className="px-6 py-3 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/30 transition-all"
-                    >
-                      🚀 Daftar Program Sekarang
-                    </Link>
-                    <a
-                      href="https://wa.me/6285152222007?text=Halo%20SkorPluss,%20saya%20ingin%20konsultasi%20mengenai%20Program"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-5 py-3 rounded-xl font-semibold text-sm bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition-all flex items-center gap-2"
-                    >
-                      <span>💬 Konsultasi via WhatsApp</span>
-                    </a>
+                    <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs text-slate-200">
+                      <span className="font-bold text-amber-300">Mode Preview:</span>
+                      <span>Pendaftaran program hanya dapat dilakukan oleh Admin Sekolah terdaftar setelah pembayaran.</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-4">
+                      {token ? (
+                        <Link
+                          to="/dashboard"
+                          className="px-6 py-3 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/30 transition-all"
+                        >
+                          Kembali ke Dashboard →
+                        </Link>
+                      ) : (
+                        <Link
+                          to="/login"
+                          className="px-6 py-3 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/30 transition-all"
+                        >
+                          Masuk sebagai Admin Sekolah
+                        </Link>
+                      )}
+                      <a
+                        href="https://wa.me/6285152222007?text=Halo%20SkorPluss,%20kami%20ingin%20konsultasi%20mengenai%20pendaftaran%20dan%20pembayaran%20paket%20sekolah"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-5 py-3 rounded-xl font-semibold text-sm bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition-all flex items-center gap-2"
+                      >
+                        <span>💬 Konsultasi via WhatsApp</span>
+                      </a>
+                    </div>
                   </>
                 )}
               </div>
@@ -801,10 +912,10 @@ export default function ProgramDetailPage() {
                       </Link>
                     ) : (
                       <Link
-                        to="/daftar"
+                        to="/login"
                         className="w-full py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2 text-center block"
                       >
-                        <span>Daftar & Dapatkan Akses CBT Program Ini</span>
+                        <span>Masuk sebagai Admin Sekolah</span>
                         <span>→</span>
                       </Link>
                     )}
@@ -1013,12 +1124,18 @@ export default function ProgramDetailPage() {
 
                   <div className="pt-6 mt-4 border-t border-slate-100 dark:border-slate-800">
                     {isCurrent ? (
-                      <Link
-                        to="/daftar"
-                        className="w-full py-2.5 rounded-xl font-bold text-xs bg-blue-600 text-white text-center block hover:bg-blue-700 transition-colors"
-                      >
-                        Pilih Program Ini
-                      </Link>
+                      isSchoolAdmin ? (
+                        <Link
+                          to="/school-admin/profile?tab=packages"
+                          className="w-full py-2.5 rounded-xl font-bold text-xs bg-blue-600 text-white text-center block hover:bg-blue-700 transition-colors"
+                        >
+                          Kelola Paket Sekolah →
+                        </Link>
+                      ) : (
+                        <span className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-center block">
+                          Sedang Dilihat (Preview)
+                        </span>
+                      )
                     ) : (
                       <Link
                         to={`/program/${p.slug}`}
@@ -1077,18 +1194,27 @@ export default function ProgramDetailPage() {
           <div className="max-w-2xl mx-auto space-y-4">
             <div className="text-4xl">🎓</div>
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
-              Siap Memulai Perjalanan Menuju Kampus Impian?
+              Siap Mendaftarkan Sekolah Anda di SkorPluss?
             </h2>
             <p className="text-blue-100 text-xs sm:text-sm leading-relaxed">
-              Daftar sekarang dan dapatkan akses penuh ke learning path {program.name}, ribuan latihan soal CBT, dan bimbingan tutor profesional.
+              Pendaftaran paket {program.name} dilakukan oleh Admin Sekolah terdaftar setelah konfirmasi pembayaran, agar seluruh siswa sekolah dapat mengakses learning path dan simulasi CBT.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
-              <Link
-                to="/daftar"
-                className="px-6 py-3 rounded-xl font-bold text-sm bg-white text-blue-600 hover:bg-slate-100 shadow-lg transition-all"
-              >
-                🚀 Daftar Sekarang — Mulai Belajar
-              </Link>
+              {isSchoolAdmin && enrollmentAccess?.learning_package_id ? (
+                <Link
+                  to="/school-admin/profile?tab=packages"
+                  className="px-6 py-3 rounded-xl font-bold text-sm bg-white text-blue-600 hover:bg-slate-100 shadow-lg transition-all"
+                >
+                  Kelola & Daftarkan Paket Sekolah →
+                </Link>
+              ) : (
+                <Link
+                  to={token ? '/dashboard' : '/login'}
+                  className="px-6 py-3 rounded-xl font-bold text-sm bg-white text-blue-600 hover:bg-slate-100 shadow-lg transition-all"
+                >
+                  {token ? 'Kembali ke Dashboard' : 'Masuk sebagai Admin Sekolah'}
+                </Link>
+              )}
               <Link
                 to="/kursus"
                 className="px-5 py-3 rounded-xl font-semibold text-sm bg-blue-700/50 hover:bg-blue-700 text-white border border-white/20 transition-all"
@@ -1141,6 +1267,106 @@ export default function ProgramDetailPage() {
           fetchProgramReviews(slug);
         }}
       />
+
+      {/* ── Modal Pendaftaran Program Sekolah (Admin Sekolah) ── */}
+      {showEnrollModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                  Daftarkan Program Sekolah
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Paket: <strong>{program.name}</strong> ({program.price})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowEnrollModal(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300">
+              <strong>Penting:</strong> Paket tidak akan langsung aktif sebelum pembayaran diverifikasi oleh Admin SkorPluss.
+            </div>
+
+            <form onSubmit={handleSchoolEnroll} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Nomor Referensi / Kode Pembayaran <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={enrollForm.payment_reference}
+                  onChange={(e) => setEnrollForm((prev) => ({ ...prev, payment_reference: e.target.value }))}
+                  placeholder="Contoh: TRF-BCA-202612-001"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Bukti Pembayaran (Gambar / PDF)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={handleUploadProof}
+                  disabled={uploadingProof}
+                  className="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                />
+                {uploadingProof && <p className="text-[11px] text-blue-500 mt-1">Mengunggah bukti pembayaran...</p>}
+                {enrollForm.payment_proof && (
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 truncate">
+                    ✓ Terunggah: {enrollForm.payment_proof}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Estimasi Kuota Siswa (Opsional)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={enrollForm.max_students}
+                  onChange={(e) => setEnrollForm((prev) => ({ ...prev, max_students: e.target.value }))}
+                  placeholder="Contoh: 150"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Catatan Pembayaran (Opsional)
+                </label>
+                <textarea
+                  rows="2"
+                  value={enrollForm.payment_notes}
+                  onChange={(e) => setEnrollForm((prev) => ({ ...prev, payment_notes: e.target.value }))}
+                  placeholder="Nama pengirim rekening, bank tujuan, atau keterangan tambahan..."
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <Button type="button" variant="ghost" onClick={() => setShowEnrollModal(false)} disabled={enrolling}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={enrolling || uploadingProof}>
+                  {enrolling ? 'Mengirim...' : 'Kirim Pengajuan Pendaftaran'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

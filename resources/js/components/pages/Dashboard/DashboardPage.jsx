@@ -4,7 +4,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import api from '../../../services/api';
 import { fetchDashboard } from '../../../features/dashboard/dashboardSlice';
-import { fetchMe } from '../../../features/auth/authSlice';
 import AppLayout from '../../templates/AppLayout';
 import StatCard from '../../molecules/StatCard';
 import Badge from '../../atoms/Badge';
@@ -196,28 +195,7 @@ export default function DashboardPage() {
   const topCampuses = data?.top_campuses || [];
 
 
-  const [selectedProgram, setSelectedProgram] = useState(null);
-  const [enrolling, setEnrolling] = useState(false);
-
   const availablePrograms = data?.available_programs || [];
-
-  const handleEnrollProgram = async (prog) => {
-    try {
-      setEnrolling(true);
-      const res = await api.post('/student/programs/enroll', {
-        program_id: prog.id,
-      });
-      toast.success(res.data?.message || `Berhasil mengambil Program ${prog.name}!`);
-      setSelectedProgram(null);
-      dispatch(fetchDashboard());
-      dispatch(fetchMe());
-    } catch (err) {
-      console.error('Failed to enroll program:', err);
-      toast.error(err.response?.data?.message || 'Gagal mengambil program. Silakan coba lagi.');
-    } finally {
-      setEnrolling(false);
-    }
-  };
 
   if (data?.dashboard_type === 'admin_sekolah') {
     const schoolStats = data?.stats;
@@ -675,61 +653,53 @@ export default function DashboardPage() {
 
                 {/* Kursus Mini KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Total Pendaftaran</span>
-                      <span className="text-blue-500 bg-blue-50 dark:bg-blue-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'user-graduate']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Total Pendaftaran</div>
+                      <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
+                        {loading ? '—' : courseStats?.total_enrollments ?? 0}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Siswa terdaftar di kelas</div>
                     </div>
-                    <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                      {loading ? '—' : courseStats?.total_enrollments ?? 0}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Siswa terdaftar di kelas</div>
+                    <FontAwesomeIcon icon={['fas', 'user-graduate']} className="text-3xl text-blue-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Kursus Selesai (100%)</span>
-                      <span className="text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'circle-check']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Kursus Selesai (100%)</div>
+                      <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                        {loading ? '—' : courseStats?.completed_enrollments ?? 0}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Sertifikat kelulusan tercapai</div>
                     </div>
-                    <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      {loading ? '—' : courseStats?.completed_enrollments ?? 0}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Sertifikat kelulusan tercapai</div>
+                    <FontAwesomeIcon icon={['fas', 'circle-check']} className="text-3xl text-emerald-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Rata-rata Progres</span>
-                      <span className="text-purple-500 bg-purple-50 dark:bg-purple-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'chart-simple']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-slate-500 text-xs mb-1">Rata-rata Progres</div>
+                      <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
+                        {loading ? '—' : `${courseStats?.avg_progress ?? 0}%`}
+                      </div>
+                      <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
+                        <div
+                          className="bg-purple-500 h-full rounded-full transition-all"
+                          style={{ width: `${Math.min(courseStats?.avg_progress ?? 0, 100)}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
-                      {loading ? '—' : `${courseStats?.avg_progress ?? 0}%`}
-                    </div>
-                    <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
-                      <div
-                        className="bg-purple-500 h-full rounded-full transition-all"
-                        style={{ width: `${Math.min(courseStats?.avg_progress ?? 0, 100)}%` }}
-                      />
-                    </div>
+                    <FontAwesomeIcon icon={['fas', 'chart-simple']} className="text-3xl text-purple-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Total Pelajaran</span>
-                      <span className="text-amber-500 bg-amber-50 dark:bg-amber-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'list-check']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Total Pelajaran</div>
+                      <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
+                        {loading ? '—' : courseStats?.total_lessons ?? 0}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Dalam {courseStats?.total_modules ?? 0} modul materi</div>
                     </div>
-                    <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                      {loading ? '—' : courseStats?.total_lessons ?? 0}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Dalam {courseStats?.total_modules ?? 0} modul materi</div>
+                    <FontAwesomeIcon icon={['fas', 'list-check']} className="text-3xl text-amber-500/80 shrink-0" />
                   </div>
                 </div>
 
@@ -892,56 +862,48 @@ export default function DashboardPage() {
 
                 {/* CBT Mini KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Rata-rata Nilai</span>
-                      <span className="text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'gauge-high']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Rata-rata Nilai</div>
+                      <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                        {loading ? '—' : (cbtStats?.avg_score ?? 0)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Dari seluruh sesi tryout selesai</div>
                     </div>
-                    <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      {loading ? '—' : (cbtStats?.avg_score ?? 0)}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Dari seluruh sesi tryout selesai</div>
+                    <FontAwesomeIcon icon={['fas', 'gauge-high']} className="text-3xl text-emerald-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Skor Tertinggi</span>
-                      <span className="text-purple-500 bg-purple-50 dark:bg-purple-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'trophy']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Skor Tertinggi</div>
+                      <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
+                        {loading ? '—' : (cbtStats?.highest_score ?? 0)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Nilai terendah: {cbtStats?.lowest_score ?? 0}</div>
                     </div>
-                    <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
-                      {loading ? '—' : (cbtStats?.highest_score ?? 0)}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Nilai terendah: {cbtStats?.lowest_score ?? 0}</div>
+                    <FontAwesomeIcon icon={['fas', 'trophy']} className="text-3xl text-purple-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Tingkat Kelulusan (≥70)</span>
-                      <span className="text-blue-500 bg-blue-50 dark:bg-blue-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'percent']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Tingkat Kelulusan (≥70)</div>
+                      <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
+                        {loading ? '—' : `${cbtStats?.pass_rate ?? 0}%`}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">{cbtStats?.completed_sessions ?? 0} sesi selesai dievaluasi</div>
                     </div>
-                    <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
-                      {loading ? '—' : `${cbtStats?.pass_rate ?? 0}%`}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">{cbtStats?.completed_sessions ?? 0} sesi selesai dievaluasi</div>
+                    <FontAwesomeIcon icon={['fas', 'percent']} className="text-3xl text-blue-500/80 shrink-0" />
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                      <span>Bank Soal CBT</span>
-                      <span className="text-amber-500 bg-amber-50 dark:bg-amber-900/30 p-1.5 rounded-md">
-                        <FontAwesomeIcon icon={['fas', 'circle-question']} />
-                      </span>
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Bank Soal CBT</div>
+                      <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
+                        {loading ? '—' : (cbtStats?.total_questions ?? 0)} Soal
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Tersebar di {cbtStats?.total_exams ?? 0} paket ujian aktif</div>
                     </div>
-                    <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                      {loading ? '—' : (cbtStats?.total_questions ?? 0)} Soal
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1">Tersebar di {cbtStats?.total_exams ?? 0} paket ujian aktif</div>
+                    <FontAwesomeIcon icon={['fas', 'circle-question']} className="text-3xl text-amber-500/80 shrink-0" />
                   </div>
                 </div>
 
@@ -1220,7 +1182,7 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-900 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/80 shadow-sm transition-all"
             >
               <span>⭐</span>
-              <span>Pilihan Program Belajar</span>
+              <span>Preview Paket Belajar</span>
               <span>↓</span>
             </a>
           </div>
@@ -1488,13 +1450,13 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50 mb-2">
-                  <span>✨</span> Penawaran Program Bimbel
+                  <span>✨</span> Preview Paket Belajar
                 </div>
                 <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                  Pilihan Program & Jalur Belajar
+                  Preview Paket Program Belajar
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-                  Tingkatkan atau ambil program belajar untuk membuka seluruh kurikulum materi, ribuan latihan simulasi CBT IRT, dan bimbingan tutor master.
+                  Lihat rincian kurikulum materi, simulasi CBT IRT, dan informasi paket belajar Anda. Pendaftaran paket hanya dapat dilakukan melalui Admin Sekolah setelah pembayaran terverifikasi.
                 </p>
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 shrink-0">
@@ -1502,12 +1464,18 @@ export default function DashboardPage() {
               </div>
             </div>
 
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+              <FontAwesomeIcon icon={['fas', 'circle-info']} className="text-amber-500 mt-0.5 shrink-0" />
+              <span>
+                <strong>Mode Preview:</strong> Siswa tidak dapat mendaftar paket secara langsung sebelum pembayaran. Pendaftaran dan aktivasi paket dilakukan oleh <strong>Admin Sekolah</strong> terdaftar setelah konfirmasi pembayaran.
+              </span>
+            </div>
+
             <div className="grid md:grid-cols-3 gap-6">
               {availablePrograms.map((prog) => {
-                const isCurrent = prog.is_current || (user?.program && (
-                  user.program.toLowerCase() === (prog.slug || '').toLowerCase() ||
-                  user.program.toLowerCase() === (prog.name || '').toLowerCase()
-                ));
+                const isCurrent = Boolean(prog.is_current);
+                const isPendingPayment = prog.school_package_status === 'pending_payment' || prog.payment_status === 'pending_verification';
+                const isRejected = prog.school_package_status === 'rejected' || prog.payment_status === 'rejected';
                 const plainDescription = prog.description
                   ? prog.description.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim()
                   : '';
@@ -1529,13 +1497,21 @@ export default function DashboardPage() {
                     {/* Top Badge */}
                     {isCurrent ? (
                       <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-emerald-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
-                        <span>✓</span> PROGRAM AKTIF ANDA
+                        <span>✓</span> PAKET AKTIF SEKOLAH ANDA
                       </div>
-                    ) : prog.is_popular ? (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-blue-600 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
-                        <span>⭐</span> PALING POPULER
+                    ) : isPendingPayment ? (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-amber-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                        <span>⏳</span> MENUNGGU VERIFIKASI PEMBAYARAN
                       </div>
-                    ) : null}
+                    ) : isRejected ? (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-red-500 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                        <span>✕</span> PEMBAYARAN DITOLAK
+                      </div>
+                    ) : (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-slate-800/90 dark:bg-slate-700 text-white text-[11px] font-black px-3.5 py-0.5 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+                        MODE PREVIEW
+                      </div>
+                    )}
 
                     {/* Full-bleed Portrait Thumbnail */}
                     {prog.thumbnail && (
@@ -1589,105 +1565,31 @@ export default function DashboardPage() {
                         </div>
                       </div>
 
-                      {/* Action Button */}
+                      {/* Preview Status Footer */}
                       <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
                         {isCurrent ? (
-                          <button
-                            disabled
-                            className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/50 cursor-default flex items-center justify-center gap-2"
-                          >
-                            <span>✓</span> Sedang Aktif Digunakan
-                          </button>
+                          <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/50 flex items-center justify-center gap-2">
+                            <span>✓</span> Aktif Digunakan (Terverifikasi)
+                          </div>
+                        ) : isPendingPayment ? (
+                          <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center gap-2">
+                            <span>⏳</span> Menunggu Verifikasi Pembayaran Admin
+                          </div>
+                        ) : isRejected ? (
+                          <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60 flex items-center justify-center gap-2">
+                            <span>✕</span> Perlu Konfirmasi Ulang Admin Sekolah
+                          </div>
                         ) : (
-                          <Button
-                            variant={prog.is_popular ? 'primary' : 'outline'}
-                            className="w-full text-xs font-bold cursor-pointer"
-                            onClick={() => setSelectedProgram(prog)}
-                          >
-                            Ambil / Daftar {prog.name}
-                          </Button>
+                          <div className="flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">Daftar via Admin Sekolah</span>
+                            <span className="group-hover:translate-x-0.5 transition-transform">Lihat Preview →</span>
+                          </div>
                         )}
                       </div>
                     </div>
                   </div>
                 );
               })}
-            </div>
-          </div>
-        )}
-
-        {/* Modal Konfirmasi Pilihan Program */}
-        {selectedProgram && (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl p-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900">
-                    {selectedProgram.icon || '🚀'}
-                  </span>
-                  <div>
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                      Konfirmasi Ambil Program
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Program {selectedProgram.name} SkorPluss
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setSelectedProgram(null)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold p-1 cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="py-5 space-y-4">
-                <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-200 dark:border-slate-700/60 flex items-baseline justify-between">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Biaya Program</span>
-                  <div className="text-right">
-                    <span className="text-xl font-black text-blue-600 dark:text-blue-400">{selectedProgram.price}</span>
-                    <span className="text-xs text-slate-400 ml-1">{selectedProgram.price_period || '/bulan'}</span>
-                  </div>
-                </div>
-
-                <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
-                  <p className="font-semibold text-slate-900 dark:text-white">
-                    Dengan mengonfirmasi program ini:
-                  </p>
-                  <ul className="space-y-1.5 pl-4 list-disc text-slate-600 dark:text-slate-400">
-                    <li>Program belajar akun Anda akan dialihkan ke <strong>Program {selectedProgram.name}</strong>.</li>
-                    <li>Seluruh <strong>{selectedProgram.courses_count || 'semua'} kursus</strong> dan materi silabus terkait akan otomatis dibuka pada akun E-Learning Anda.</li>
-                    <li>Akses ke simulasi CBT dan fasilitas belajar akan disesuaikan dengan paket ini.</li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Button
-                  variant="ghost"
-                  size="md"
-                  disabled={enrolling}
-                  onClick={() => setSelectedProgram(null)}
-                >
-                  Batal
-                </Button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  disabled={enrolling}
-                  onClick={() => handleEnrollProgram(selectedProgram)}
-                >
-                  {enrolling ? (
-                    <span className="flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      Memproses...
-                    </span>
-                  ) : (
-                    `Ya, Ambil Program ${selectedProgram.name}`
-                  )}
-                </Button>
-              </div>
             </div>
           </div>
         )}

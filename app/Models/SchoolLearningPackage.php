@@ -19,6 +19,12 @@ class SchoolLearningPackage extends Model
         'end_date',
         'max_students',
         'status',
+        'payment_status',
+        'payment_proof',
+        'payment_reference',
+        'payment_notes',
+        'paid_at',
+        'verified_by',
     ];
 
     protected function casts(): array
@@ -27,6 +33,7 @@ class SchoolLearningPackage extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'max_students' => 'integer',
+            'paid_at' => 'datetime',
         ];
     }
 
@@ -38,6 +45,16 @@ class SchoolLearningPackage extends Model
     public function learningPackage(): BelongsTo
     {
         return $this->belongsTo(LearningPackage::class);
+    }
+
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->payment_status === 'paid';
     }
 
     public function renewals(): HasMany

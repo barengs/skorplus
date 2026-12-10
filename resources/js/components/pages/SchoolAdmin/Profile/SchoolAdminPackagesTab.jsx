@@ -7,6 +7,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 export default function SchoolAdminPackagesTab({ school }) {
   const [packages, setPackages] = useState([]);
+  const [availablePackages, setAvailablePackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [totalStudents, setTotalStudents] = useState(0);
 
@@ -19,11 +20,25 @@ export default function SchoolAdminPackagesTab({ school }) {
   // Contact Modal
   const [contactModalOpen, setContactModalOpen] = useState(false);
 
+  // Enroll / Resubmit Payment Modal
+  const [enrollModalOpen, setEnrollModalOpen] = useState(false);
+  const [resubmitPackage, setResubmitPackage] = useState(null);
+  const [enrollForm, setEnrollForm] = useState({
+    learning_package_id: '',
+    payment_reference: '',
+    payment_proof: '',
+    max_students: '',
+    payment_notes: '',
+  });
+  const [submittingEnroll, setSubmittingEnroll] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
+
   const fetchPackages = async () => {
     try {
       setLoading(true);
       const res = await api.get('/school-admin/packages');
       setPackages(res.data.packages || []);
+      setAvailablePackages(res.data.available_packages || []);
       setTotalStudents(res.data.total_students || 0);
     } catch {
       toast.error('Gagal memuat paket sekolah');
@@ -35,6 +50,80 @@ export default function SchoolAdminPackagesTab({ school }) {
   useEffect(() => {
     fetchPackages();
   }, []);
+
+  const openEnrollModal = () => {
+    setResubmitPackage(null);
+    setEnrollForm({
+      learning_package_id: '',
+      payment_reference: '',
+      payment_proof: '',
+      max_students: '',
+      payment_notes: '',
+    });
+    setEnrollModalOpen(true);
+  };
+
+  const openResubmitModal = (pkg) => {
+    setResubmitPackage(pkg);
+    setEnrollForm({
+      learning_package_id: pkg.learning_package_id,
+      payment_reference: pkg.payment_reference || '',
+      payment_proof: pkg.payment_proof || '',
+      max_students: pkg.max_students || '',
+      payment_notes: pkg.payment_notes || '',
+    });
+    setEnrollModalOpen(true);
+  };
+
+  const handleUploadProof = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingProof(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await api.post('/upload/payment-proof', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setEnrollForm((prev) => ({ ...prev, payment_proof: res.data.url }));
+      toast.success('Bukti pembayaran berhasil diunggah!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Gagal mengunggah bukti pembayaran');
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
+  const handleEnrollSubmit = async (e) => {
+    e.preventDefault();
+    setSubmittingEnroll(true);
+    try {
+      if (resubmitPackage) {
+        const res = await api.post(`/school-admin/packages/${resubmitPackage.id}/payment-proof`, {
+          payment_reference: enrollForm.payment_reference.trim(),
+          payment_proof: enrollForm.payment_proof || null,
+          payment_notes: enrollForm.payment_notes.trim() || null,
+        });
+        toast.success(res.data?.message || 'Bukti pembayaran berhasil dikirim ulang.');
+      } else {
+        const res = await api.post('/school-admin/packages/enroll', {
+          learning_package_id: Number(enrollForm.learning_package_id),
+          payment_reference: enrollForm.payment_reference.trim(),
+          payment_proof: enrollForm.payment_proof || null,
+          max_students: enrollForm.max_students ? Number(enrollForm.max_students) : null,
+          payment_notes: enrollForm.payment_notes.trim() || null,
+        });
+        toast.success(res.data?.message || 'Pengajuan pendaftaran paket berhasil dikirim.');
+      }
+      setEnrollModalOpen(false);
+      fetchPackages();
+    } catch (err) {
+      const firstErr = err.response?.data?.errors ? Object.values(err.response.data.errors).flat()[0] : null;
+      toast.error(firstErr || err.response?.data?.message || 'Gagal memproses pendaftaran paket');
+    } finally {
+      setSubmittingEnroll(false);
+    }
+  };
 
   const openHistoryModal = async (pkg) => {
     setSelectedPackage(pkg);
@@ -77,15 +166,22 @@ export default function SchoolAdminPackagesTab({ school }) {
               Berikut adalah paket program pembelajaran bimbel, fasilitas modul, dan tryout CBT yang dapat diakses oleh seluruh siswa Anda.
             </p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 text-center min-w-[100px] border border-white/10">
               <div className="text-xs text-blue-200">Paket Aktif</div>
-              <div className="text-2xl font-black">{packages.filter(p => !p.is_expired).length}</div>
+              <div className="text-2xl font-black">{packages.filter(p => p.status === 'active' && !p.is_expired).length}</div>
             </div>
             <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 text-center min-w-[100px] border border-white/10">
               <div className="text-xs text-blue-200">Siswa Terdaftar</div>
               <div className="text-2xl font-black">{totalStudents}</div>
             </div>
+            <Button
+              size="sm"
+              onClick={openEnrollModal}
+              className="bg-white text-blue-900 hover:bg-blue-50 font-bold"
+            >
+              <FontAwesomeIcon icon={['fas', 'plus']} className="mr-1.5" /> Daftarkan Program Baru
+            </Button>
           </div>
         </div>
       </div>
@@ -95,21 +191,28 @@ export default function SchoolAdminPackagesTab({ school }) {
           <FontAwesomeIcon icon={['fas', 'file-contract']} className="text-5xl text-slate-300 dark:text-slate-600 mb-3" />
           <h4 className="text-lg font-bold text-slate-800 dark:text-slate-200">Belum Ada Paket Belajar</h4>
           <p className="text-xs text-slate-400 max-w-md mx-auto mt-1 mb-6">
-            Sekolah Anda saat ini belum memiliki paket program aktif. Silakan hubungi tim SkorPluss untuk mengaktifkan paket belajar bagi siswa Anda.
+            Sekolah Anda saat ini belum memiliki paket program aktif. Daftarkan paket program dengan menyertakan bukti pembayaran untuk diverifikasi Admin SkorPluss.
           </p>
-          <Button onClick={() => setContactModalOpen(true)}>
-            <FontAwesomeIcon icon={['fas', 'headset']} className="mr-2" /> Hubungi Admin SkorPluss
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button onClick={openEnrollModal}>
+              <FontAwesomeIcon icon={['fas', 'plus']} className="mr-2" /> Daftarkan Program Baru
+            </Button>
+            <Button variant="outline" onClick={() => setContactModalOpen(true)}>
+              <FontAwesomeIcon icon={['fas', 'headset']} className="mr-2" /> Hubungi Admin SkorPluss
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
           <h4 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-            Daftar Paket & Rincian Kontrak
+            Daftar Paket &amp; Rincian Kontrak
           </h4>
 
           <div className="grid md:grid-cols-2 gap-5">
             {packages.map((pkg) => {
-              const isExpiringSoon = !pkg.is_expired && pkg.days_remaining <= 30;
+              const isPendingPayment = pkg.status === 'pending_payment' || pkg.is_pending_payment;
+              const isRejected = pkg.status === 'rejected' || pkg.payment_status === 'rejected';
+              const isExpiringSoon = !isPendingPayment && !isRejected && !pkg.is_expired && pkg.days_remaining <= 30;
               const quotaPercent = pkg.max_students ? Math.min(100, Math.round((totalStudents / pkg.max_students) * 100)) : 0;
 
               return (
@@ -118,7 +221,25 @@ export default function SchoolAdminPackagesTab({ school }) {
                   className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex flex-col justify-between"
                 >
                   <div>
-                    {/* Status Alert Banner if Expiring */}
+                    {/* Status Alert Banner */}
+                    {isPendingPayment && (
+                      <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+                        <FontAwesomeIcon icon={['fas', 'hourglass-half']} className="text-amber-600 mt-0.5" />
+                        <div>
+                          <strong>Menunggu Verifikasi Pembayaran:</strong> Paket belum aktif untuk siswa hingga pembayaran diverifikasi oleh Admin SkorPluss.
+                        </div>
+                      </div>
+                    )}
+
+                    {isRejected && (
+                      <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl flex items-start gap-2.5 text-xs text-red-800 dark:text-red-300">
+                        <FontAwesomeIcon icon={['fas', 'circle-xmark']} className="text-red-600 mt-0.5" />
+                        <div>
+                          <strong>Pembayaran Ditolak:</strong> {pkg.payment_notes || 'Silakan periksa referensi/bukti pembayaran dan kirim ulang.'}
+                        </div>
+                      </div>
+                    )}
+
                     {isExpiringSoon && (
                       <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
                         <FontAwesomeIcon icon={['fas', 'triangle-exclamation']} className="text-amber-600 mt-0.5" />
@@ -150,11 +271,19 @@ export default function SchoolAdminPackagesTab({ school }) {
                         <div>
                           <h4 className="font-bold text-slate-900 dark:text-slate-100 text-lg">{pkg.package_name}</h4>
                           <span className="font-mono text-xs bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded text-slate-700 dark:text-slate-300 inline-block mt-0.5">
-                            No. Kontrak: {pkg.current_contract_number || '-'}
+                            {pkg.current_contract_number
+                              ? `No. Kontrak: ${pkg.current_contract_number}`
+                              : pkg.payment_reference
+                                ? `Ref Bayar: ${pkg.payment_reference}`
+                                : 'Menunggu Kontrak'}
                           </span>
                         </div>
                       </div>
-                      {pkg.is_expired ? (
+                      {isPendingPayment ? (
+                        <Badge color="amber">Menunggu Verifikasi</Badge>
+                      ) : isRejected ? (
+                        <Badge color="red">Ditolak</Badge>
+                      ) : pkg.is_expired ? (
                         <Badge color="red">Kedaluwarsa</Badge>
                       ) : isExpiringSoon ? (
                         <Badge color="amber">Segera Berakhir</Badge>
@@ -170,17 +299,38 @@ export default function SchoolAdminPackagesTab({ school }) {
                     {/* Contract Details Card */}
                     <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-200/80 dark:border-slate-800 space-y-3 mb-4 text-xs">
                       <div className="flex items-center justify-between">
+                        <span className="text-slate-500">Status Pembayaran:</span>
+                        <span className={`font-semibold ${isPendingPayment ? 'text-amber-600' : isRejected ? 'text-red-500' : 'text-emerald-600'}`}>
+                          {isPendingPayment ? 'Menunggu Verifikasi Admin' : isRejected ? 'Pembayaran Ditolak' : 'Terverifikasi / Lunas'}
+                        </span>
+                      </div>
+                      {pkg.payment_proof && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">Bukti Pembayaran:</span>
+                          <a
+                            href={pkg.payment_proof}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            Lihat Lampiran →
+                          </a>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between">
                         <span className="text-slate-500">Masa Kontrak:</span>
                         <span className="font-semibold text-slate-800 dark:text-slate-200">
-                          {pkg.start_date} s/d {pkg.end_date}
+                          {pkg.start_date && pkg.end_date ? `${pkg.start_date} s/d ${pkg.end_date}` : 'Menunggu Aktivasi'}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Sisa Masa Aktif:</span>
-                        <span className={`font-bold ${pkg.is_expired ? 'text-red-500' : isExpiringSoon ? 'text-amber-500' : 'text-emerald-600'}`}>
-                          {pkg.is_expired ? 'Kedaluwarsa' : `${pkg.days_remaining} Hari lagi`}
-                        </span>
-                      </div>
+                      {!isPendingPayment && !isRejected && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">Sisa Masa Aktif:</span>
+                          <span className={`font-bold ${pkg.is_expired ? 'text-red-500' : isExpiringSoon ? 'text-amber-500' : 'text-emerald-600'}`}>
+                            {pkg.is_expired ? 'Kedaluwarsa' : `${pkg.days_remaining} Hari lagi`}
+                          </span>
+                        </div>
+                      )}
                       <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
                         <div className="flex items-center justify-between mb-1.5">
                           <span className="text-slate-500">Penggunaan Kuota Siswa:</span>
@@ -231,13 +381,23 @@ export default function SchoolAdminPackagesTab({ school }) {
                       <FontAwesomeIcon icon={['fas', 'clock-rotate-left']} /> Riwayat Addendum ({pkg.renewals_count})
                     </button>
 
-                    <Button
-                      size="sm"
-                      onClick={() => handleContactAdmin(pkg)}
-                      className="text-xs"
-                    >
-                      <FontAwesomeIcon icon={['fas', 'phone']} className="mr-1" /> Ajukan Perpanjangan
-                    </Button>
+                    {(isPendingPayment || isRejected) ? (
+                      <Button
+                        size="sm"
+                        onClick={() => openResubmitModal(pkg)}
+                        className="text-xs"
+                      >
+                        <FontAwesomeIcon icon={['fas', 'upload']} className="mr-1" /> Kirim Ulang Bukti Pembayaran
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={() => handleContactAdmin(pkg)}
+                        className="text-xs"
+                      >
+                        <FontAwesomeIcon icon={['fas', 'phone']} className="mr-1" /> Ajukan Perpanjangan
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -377,6 +537,127 @@ export default function SchoolAdminPackagesTab({ school }) {
             >
               Tutup
             </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Daftarkan Program / Kirim Ulang Bukti Pembayaran */}
+      {enrollModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                  {resubmitPackage ? 'Kirim Ulang Bukti Pembayaran' : 'Daftarkan Program Sekolah'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {resubmitPackage
+                    ? `Paket: ${resubmitPackage.package_name}`
+                    : 'Pilih paket pembelajaran dan lampirkan konfirmasi pembayaran sekolah.'}
+                </p>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setEnrollModalOpen(false)}>
+                ✕
+              </Button>
+            </div>
+
+            <div className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+              <strong>Aturan Pembayaran:</strong> Paket program hanya akan aktif setelah bukti pembayaran diverifikasi oleh Admin SkorPluss.
+            </div>
+
+            <form onSubmit={handleEnrollSubmit} className="space-y-4">
+              {!resubmitPackage && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Pilih Paket Pembelajaran <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    required
+                    value={enrollForm.learning_package_id}
+                    onChange={(e) => setEnrollForm((prev) => ({ ...prev, learning_package_id: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100"
+                  >
+                    <option value="">-- Pilih Paket Pembelajaran --</option>
+                    {availablePackages.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} {p.price ? `- Rp ${parseInt(p.price, 10).toLocaleString('id-ID')}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Nomor Referensi Pembayaran <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={enrollForm.payment_reference}
+                  onChange={(e) => setEnrollForm((prev) => ({ ...prev, payment_reference: e.target.value }))}
+                  placeholder="Contoh: TRF-BCA-202612-001"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Upload Bukti Pembayaran (Gambar / PDF)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={handleUploadProof}
+                  disabled={uploadingProof}
+                  className="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                />
+                {uploadingProof && <p className="text-[11px] text-blue-500 mt-1">Mengunggah bukti pembayaran...</p>}
+                {enrollForm.payment_proof && (
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 truncate">
+                    ✓ Lampiran siap: {enrollForm.payment_proof}
+                  </p>
+                )}
+              </div>
+
+              {!resubmitPackage && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Kuota Siswa (Opsional)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={enrollForm.max_students}
+                    onChange={(e) => setEnrollForm((prev) => ({ ...prev, max_students: e.target.value }))}
+                    placeholder="Contoh: 150"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Catatan Pembayaran (Opsional)
+                </label>
+                <textarea
+                  rows="2"
+                  value={enrollForm.payment_notes}
+                  onChange={(e) => setEnrollForm((prev) => ({ ...prev, payment_notes: e.target.value }))}
+                  placeholder="Informasi transfer, bank pengirim, atau keterangan tambahan..."
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <Button type="button" variant="ghost" onClick={() => setEnrollModalOpen(false)} disabled={submittingEnroll}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={submittingEnroll || uploadingProof}>
+                  {submittingEnroll ? 'Mengirim...' : (resubmitPackage ? 'Kirim Ulang Bukti' : 'Ajukan Pendaftaran Paket')}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}

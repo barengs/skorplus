@@ -67,7 +67,7 @@ export default function Sidebar({ collapsed = false, mobileOpen = false, onClose
       >
       {/* Logo */}
       <div className={`h-16 shrink-0 px-4 flex items-center border-b border-slate-200 dark:border-slate-800 ${collapsed ? 'justify-center' : ''}`}>
-        <Logo collapsed={collapsed} />
+        <Logo collapsed={collapsed} variant="navbar" />
       </div>
 
       {/* Nav */}

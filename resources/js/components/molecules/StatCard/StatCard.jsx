@@ -28,29 +28,28 @@ export default function StatCard({ label, value, icon, trend, trendLabel, color 
       className={`min-w-0 bg-gradient-to-br ${colors[color] ?? colors.blue} border rounded-lg ${compact ? 'p-3.5 sm:p-4' : 'p-5'} transition-all duration-300 relative ${
         isClickable
           ? 'cursor-pointer hover:scale-[1.02] hover:shadow-lg group'
-          : 'hover:scale-[1.01]'
+          : 'hover:scale-[1.01] group'
       }`}
     >
-      <div className={`flex items-start justify-between ${compact ? 'mb-2' : 'mb-3'}`}>
-        <div className={`${compact ? 'w-8 h-8 sm:w-9 sm:h-9 text-base' : 'w-10 h-10 text-lg'} rounded-md ${iconColors[color] ?? iconColors.blue} flex items-center justify-center`}>
-          {icon}
-        </div>
-        <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className={`${compact ? 'text-2xl' : 'text-2xl sm:text-3xl'} font-black text-slate-900 dark:text-slate-100 mb-0.5 leading-tight`}>
+            {value}
+          </div>
+          <div className={`${compact ? 'text-xs sm:text-sm truncate' : 'text-sm'} text-slate-600 dark:text-slate-400 font-medium`}>
+            {label}
+          </div>
           {trend !== undefined && (
-            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${trend >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
+            <span className={`inline-block mt-1.5 text-xs font-semibold px-2 py-0.5 rounded-full ${trend >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
               {trend >= 0 ? '↑' : '↓'} {Math.abs(trend)}%
             </span>
           )}
-          {isClickable && (
-            <span className="text-slate-400 group-hover:text-blue-500 dark:group-hover:text-blue-400 text-xs transition-transform group-hover:translate-x-0.5">
-              <FontAwesomeIcon icon={['fas', 'arrow-right']} />
-            </span>
-          )}
+          {trendLabel && <div className="text-xs text-slate-500 mt-1">{trendLabel}</div>}
+        </div>
+        <div className={`shrink-0 flex items-center justify-center ${compact ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl'} opacity-85 transition-transform duration-300 group-hover:scale-110`}>
+          {icon}
         </div>
       </div>
-      <div className={`${compact ? 'text-xl sm:text-2xl' : 'text-2xl'} font-black text-slate-900 dark:text-slate-100 mb-0.5`}>{value}</div>
-      <div className={`${compact ? 'text-xs sm:text-sm truncate' : 'text-sm'} text-slate-600 dark:text-slate-400`}>{label}</div>
-      {trendLabel && <div className="text-xs text-slate-500 mt-1">{trendLabel}</div>}
     </div>
   );
 

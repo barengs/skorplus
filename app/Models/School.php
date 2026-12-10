@@ -47,7 +47,17 @@ class School extends Model
     public function learningPackages(): BelongsToMany
     {
         return $this->belongsToMany(LearningPackage::class, 'school_learning_packages')
-            ->withPivot(['current_contract_number', 'start_date', 'end_date', 'max_students', 'status'])
+            ->withPivot([
+                'current_contract_number',
+                'start_date',
+                'end_date',
+                'max_students',
+                'status',
+                'payment_status',
+                'payment_proof',
+                'payment_reference',
+                'paid_at',
+            ])
             ->withTimestamps();
     }
 
@@ -55,6 +65,7 @@ class School extends Model
     {
         return $this->learningPackages()
             ->wherePivot('status', 'active')
+            ->wherePivot('payment_status', 'paid')
             ->wherePivot('end_date', '>=', now()->toDateString());
     }
 }
