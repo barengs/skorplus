@@ -28,7 +28,7 @@ export default function Logo({ collapsed = false, href = '/', size = 'md', varia
         <div className="flex flex-col leading-none">
           <span className={`font-black ${isLg ? 'text-xl tracking-tight' : 'text-base'} text-slate-100`}>
             <span className="text-blue-500 dark:text-blue-400">Skor</span>
-            <span className="text-violet-500 dark:text-violet-400">Pluss</span>
+            <span className="text-orange-500 dark:text-orange-400">Pluss</span>
           </span>
           <small className={`text-slate-500 dark:text-slate-400 ${isLg ? 'text-xs mt-0.5' : 'text-[10px]'} font-medium tracking-wide`}>
             Learning Center
