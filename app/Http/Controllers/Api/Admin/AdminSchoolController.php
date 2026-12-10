@@ -221,11 +221,18 @@ class AdminSchoolController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        $nisn = isset($validated['nisn']) && trim((string) $validated['nisn']) !== ''
+            ? trim((string) $validated['nisn'])
+            : null;
+        $rawPassword = ! empty($validated['password'])
+            ? $validated['password']
+            : ($nisn ?: 'password123');
+
         $student = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => Hash::make($validated['password'] ?? 'password123'),
-            'nisn' => $validated['nisn'] ?? null,
+            'password' => Hash::make($rawPassword),
+            'nisn' => $nisn,
             'phone' => $validated['phone'] ?? null,
             'avatar' => $validated['avatar'] ?? null,
             'school' => $school->name,

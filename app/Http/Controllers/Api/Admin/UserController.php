@@ -78,6 +78,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
+            'password' => 'nullable|string|min:6',
             'program' => 'nullable|string',
             'phone' => 'nullable|string',
             'school' => 'nullable|string',
@@ -100,7 +101,14 @@ class UserController extends Controller
             'role' => 'nullable|string|exists:roles,name',
         ]);
 
-        $validated['password'] = Hash::make('password123'); // Default password
+        $roleName = $validated['role'] ?? 'siswa';
+        $nisn = isset($validated['nisn']) && trim((string) $validated['nisn']) !== ''
+            ? trim((string) $validated['nisn'])
+            : null;
+        $rawPassword = ! empty($validated['password'])
+            ? $validated['password']
+            : (($roleName === 'siswa' && $nisn) ? $nisn : 'password123');
+        $validated['password'] = Hash::make($rawPassword);
 
         $user = User::create([
             'name' => $validated['name'],
@@ -110,11 +118,10 @@ class UserController extends Controller
             'phone' => $validated['phone'] ?? null,
             'school' => $validated['school'] ?? null,
             'school_id' => $validated['school_id'] ?? null,
-            'nisn' => $validated['nisn'] ?? null,
+            'nisn' => $nisn,
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
-        $roleName = $validated['role'] ?? 'siswa';
         $role = Role::where('name', $roleName)->where('guard_name', 'api')->first();
         if ($role) {
             $user->assignRole($role);

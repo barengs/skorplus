@@ -34,13 +34,13 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Input
           id="email"
-          type="email"
-          label="Email"
-          placeholder="nama@email.com"
+          type="text"
+          label="Email atau NISN"
+          placeholder="nama@email.com atau NISN"
           value={form.email}
           onChange={(e) => setForm({ ...form, email: e.target.value })}
           required
-          autoComplete="email"
+          autoComplete="username"
         />
 
         <Input

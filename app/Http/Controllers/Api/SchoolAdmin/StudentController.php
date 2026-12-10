@@ -139,11 +139,18 @@ class StudentController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        $nisn = isset($validated['nisn']) && trim((string) $validated['nisn']) !== ''
+            ? trim((string) $validated['nisn'])
+            : null;
+        $rawPassword = ! empty($validated['password'])
+            ? $validated['password']
+            : ($nisn ?: 'password123');
+
         $student = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => Hash::make($validated['password'] ?? 'password123'),
-            'nisn' => $validated['nisn'] ?? null,
+            'password' => Hash::make($rawPassword),
+            'nisn' => $nisn,
             'phone' => $validated['phone'] ?? null,
             'avatar' => $validated['avatar'] ?? null,
             'school' => $school->name,
@@ -275,6 +282,7 @@ class StudentController extends Controller
             'students' => 'required|array|min:1',
             'students.*.name' => 'required|string|max:255',
             'students.*.email' => 'required|email|max:255',
+            'students.*.password' => 'nullable|string|min:6',
             'students.*.nisn' => 'nullable|string|max:30',
             'students.*.phone' => 'nullable|string|max:30',
             'students.*.program' => 'nullable|string|in:mandiri,intensif,garansi',
@@ -295,17 +303,25 @@ class StudentController extends Controller
                     continue;
                 }
 
-                if (! empty($item['nisn']) && User::where('nisn', $item['nisn'])->exists()) {
-                    $errors[] = 'Baris #'.($index + 1).": NISN {$item['nisn']} sudah terdaftar.";
+                $nisn = isset($item['nisn']) && trim((string) $item['nisn']) !== ''
+                    ? trim((string) $item['nisn'])
+                    : null;
+
+                if ($nisn && User::where('nisn', $nisn)->exists()) {
+                    $errors[] = 'Baris #'.($index + 1).": NISN {$nisn} sudah terdaftar.";
 
                     continue;
                 }
 
+                $rawPassword = ! empty($item['password'])
+                    ? $item['password']
+                    : ($nisn ?: 'password123');
+
                 $user = User::create([
                     'name' => $item['name'],
                     'email' => $item['email'],
-                    'password' => Hash::make('password123'),
-                    'nisn' => $item['nisn'] ?? null,
+                    'password' => Hash::make($rawPassword),
+                    'nisn' => $nisn,
                     'phone' => $item['phone'] ?? null,
                     'school' => $school->name,
                     'school_id' => $school->id,

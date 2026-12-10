@@ -92,13 +92,29 @@ class AuthController extends Controller
 
     public function login(Request $request): JsonResponse
     {
-        $credentials = $request->only('email', 'password');
+        $identifier = trim((string) ($request->input('email') ?? $request->input('login') ?? $request->input('nisn') ?? ''));
+        $password = (string) $request->input('password', '');
 
-        if (! $token = auth('api')->attempt($credentials)) {
-            return response()->json(['message' => 'Email atau password salah.'], 401);
+        if ($identifier === '' || $password === '') {
+            return response()->json(['message' => 'Email / NISN atau password salah.'], 401);
         }
 
-        $user = auth('api')->user();
+        if (filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+            if (! $token = auth('api')->attempt(['email' => $identifier, 'password' => $password])) {
+                return response()->json(['message' => 'Email / NISN atau password salah.'], 401);
+            }
+
+            /** @var User $user */
+            $user = auth('api')->user();
+        } else {
+            $user = User::where('nisn', $identifier)->first();
+
+            if (! $user || ! $user->hasRole('siswa') || ! Hash::check($password, $user->password)) {
+                return response()->json(['message' => 'Email / NISN atau password salah.'], 401);
+            }
+
+            $token = auth('api')->login($user);
+        }
 
         AuditLog::record('LOGIN', "Pengguna {$user->name} berhasil login ke sistem.", 'auth', $user, null, $user);
 
