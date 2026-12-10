@@ -10,8 +10,10 @@ use App\Models\LandingPromo;
 use App\Models\LearningPackage;
 use App\Models\Program;
 use App\Models\Review;
+use App\Models\SchoolLearningPackage;
 use App\Models\Stat;
 use App\Models\Testimonial;
+use App\Models\User;
 
 class LandingController extends Controller
 {
@@ -133,12 +135,21 @@ class LandingController extends Controller
 
             $user = auth('api')->user();
             $userCbtUsage = $user ? $program->getCbtUsageForUser($user) : null;
+            $matchedPackageId = LearningPackage::where('is_published', true)
+                ->where(function ($q) use ($program) {
+                    $q->where('slug', $program->slug)
+                        ->orWhereRaw('LOWER(name) = ?', [strtolower($program->name)]);
+                })
+                ->value('id');
+            $enrollmentContext = $this->buildEnrollmentContext($user, $matchedPackageId);
 
             return response()->json([
                 'program' => $program,
                 'courses' => $program->courses,
                 'all_programs' => $allPrograms,
                 'user_cbt_usage' => $userCbtUsage,
+                'enrollment_access' => $enrollmentContext['enrollment_access'],
+                'school_enrollment' => $enrollmentContext['school_enrollment'],
             ]);
         }
 
@@ -173,6 +184,7 @@ class LandingController extends Controller
             $pricing = $this->formatPackagePricing($pkg);
             $user = auth('api')->user();
             $userCbtUsage = $user ? $pkg->getCbtUsageForUser($user) : null;
+            $enrollmentContext = $this->buildEnrollmentContext($user, $pkg->id);
 
             $adaptedProgram = (object) [
                 'id' => $pkg->id,
@@ -200,10 +212,55 @@ class LandingController extends Controller
                 'courses' => $pkg->courses,
                 'all_programs' => $allPackages,
                 'user_cbt_usage' => $userCbtUsage,
+                'enrollment_access' => $enrollmentContext['enrollment_access'],
+                'school_enrollment' => $enrollmentContext['school_enrollment'],
             ]);
         }
 
         abort(404, 'Paket atau Program tidak ditemukan');
+    }
+
+    /**
+     * Build enrollment permission and school status payload for a package detail view.
+     *
+     * @return array{enrollment_access: array<string, mixed>, school_enrollment: ?array<string, mixed>}
+     */
+    private function buildEnrollmentContext(?User $user, ?int $learningPackageId): array
+    {
+        $isSchoolAdmin = (bool) ($user && $user->hasRole('admin_sekolah') && $user->school_id);
+        $schoolEnrollment = null;
+
+        if ($isSchoolAdmin && $learningPackageId) {
+            $pkgRecord = SchoolLearningPackage::where('school_id', $user->school_id)
+                ->where('learning_package_id', $learningPackageId)
+                ->first();
+
+            if ($pkgRecord) {
+                $schoolEnrollment = [
+                    'id' => $pkgRecord->id,
+                    'learning_package_id' => $pkgRecord->learning_package_id,
+                    'status' => $pkgRecord->status,
+                    'payment_status' => $pkgRecord->payment_status,
+                    'payment_reference' => $pkgRecord->payment_reference,
+                    'payment_proof' => $pkgRecord->payment_proof,
+                    'payment_notes' => $pkgRecord->payment_notes,
+                    'current_contract_number' => $pkgRecord->current_contract_number,
+                    'start_date' => $pkgRecord->start_date?->format('Y-m-d'),
+                    'end_date' => $pkgRecord->end_date?->format('Y-m-d'),
+                    'max_students' => $pkgRecord->max_students,
+                    'paid_at' => $pkgRecord->paid_at?->toIso8601String(),
+                ];
+            }
+        }
+
+        return [
+            'enrollment_access' => [
+                'can_enroll' => (bool) ($isSchoolAdmin && $learningPackageId),
+                'is_preview_only' => ! ($user && $user->hasRole('admin_sekolah')),
+                'learning_package_id' => $learningPackageId,
+            ],
+            'school_enrollment' => $schoolEnrollment,
+        ];
     }
 
     /**

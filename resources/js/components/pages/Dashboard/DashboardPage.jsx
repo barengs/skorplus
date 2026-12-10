@@ -4,7 +4,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import api from '../../../services/api';
 import { fetchDashboard } from '../../../features/dashboard/dashboardSlice';
-import { fetchMe } from '../../../features/auth/authSlice';
 import AppLayout from '../../templates/AppLayout';
 import StatCard from '../../molecules/StatCard';
 import Badge from '../../atoms/Badge';
@@ -196,28 +195,7 @@ export default function DashboardPage() {
   const topCampuses = data?.top_campuses || [];
 
 
-  const [selectedProgram, setSelectedProgram] = useState(null);
-  const [enrolling, setEnrolling] = useState(false);
-
   const availablePrograms = data?.available_programs || [];
-
-  const handleEnrollProgram = async (prog) => {
-    try {
-      setEnrolling(true);
-      const res = await api.post('/student/programs/enroll', {
-        program_id: prog.id,
-      });
-      toast.success(res.data?.message || `Berhasil mengambil Program ${prog.name}!`);
-      setSelectedProgram(null);
-      dispatch(fetchDashboard());
-      dispatch(fetchMe());
-    } catch (err) {
-      console.error('Failed to enroll program:', err);
-      toast.error(err.response?.data?.message || 'Gagal mengambil program. Silakan coba lagi.');
-    } finally {
-      setEnrolling(false);
-    }
-  };
 
   if (data?.dashboard_type === 'admin_sekolah') {
     const schoolStats = data?.stats;
@@ -1478,7 +1456,7 @@ export default function DashboardPage() {
                   Pilihan Program & Jalur Belajar
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-                  Tingkatkan atau ambil program belajar untuk membuka seluruh kurikulum materi, ribuan latihan simulasi CBT IRT, dan bimbingan tutor master.
+                  Lihat rincian kurikulum materi, simulasi CBT IRT, dan informasi paket belajar Anda. Pendaftaran paket dikelola oleh Admin Sekolah setelah konfirmasi pembayaran.
                 </p>
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 shrink-0">
@@ -1573,105 +1551,23 @@ export default function DashboardPage() {
                         </div>
                       </div>
 
-                      {/* Action Button */}
+                      {/* Preview Status Footer */}
                       <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
                         {isCurrent ? (
-                          <button
-                            disabled
-                            className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/50 cursor-default flex items-center justify-center gap-2"
-                          >
+                          <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/50 flex items-center justify-center gap-2">
                             <span>✓</span> Sedang Aktif Digunakan
-                          </button>
+                          </div>
                         ) : (
-                          <Button
-                            variant={prog.is_popular ? 'primary' : 'outline'}
-                            className="w-full text-xs font-bold cursor-pointer"
-                            onClick={() => setSelectedProgram(prog)}
-                          >
-                            Ambil / Daftar {prog.name}
-                          </Button>
+                          <div className="flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">Preview Paket</span>
+                            <span className="group-hover:translate-x-0.5 transition-transform">Lihat Detail →</span>
+                          </div>
                         )}
                       </div>
                     </div>
                   </div>
                 );
               })}
-            </div>
-          </div>
-        )}
-
-        {/* Modal Konfirmasi Pilihan Program */}
-        {selectedProgram && (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl p-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900">
-                    {selectedProgram.icon || '🚀'}
-                  </span>
-                  <div>
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                      Konfirmasi Ambil Program
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Program {selectedProgram.name} SkorPluss
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setSelectedProgram(null)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold p-1 cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="py-5 space-y-4">
-                <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-200 dark:border-slate-700/60 flex items-baseline justify-between">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Biaya Program</span>
-                  <div className="text-right">
-                    <span className="text-xl font-black text-blue-600 dark:text-blue-400">{selectedProgram.price}</span>
-                    <span className="text-xs text-slate-400 ml-1">{selectedProgram.price_period || '/bulan'}</span>
-                  </div>
-                </div>
-
-                <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
-                  <p className="font-semibold text-slate-900 dark:text-white">
-                    Dengan mengonfirmasi program ini:
-                  </p>
-                  <ul className="space-y-1.5 pl-4 list-disc text-slate-600 dark:text-slate-400">
-                    <li>Program belajar akun Anda akan dialihkan ke <strong>Program {selectedProgram.name}</strong>.</li>
-                    <li>Seluruh <strong>{selectedProgram.courses_count || 'semua'} kursus</strong> dan materi silabus terkait akan otomatis dibuka pada akun E-Learning Anda.</li>
-                    <li>Akses ke simulasi CBT dan fasilitas belajar akan disesuaikan dengan paket ini.</li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Button
-                  variant="ghost"
-                  size="md"
-                  disabled={enrolling}
-                  onClick={() => setSelectedProgram(null)}
-                >
-                  Batal
-                </Button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  disabled={enrolling}
-                  onClick={() => handleEnrollProgram(selectedProgram)}
-                >
-                  {enrolling ? (
-                    <span className="flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      Memproses...
-                    </span>
-                  ) : (
-                    `Ya, Ambil Program ${selectedProgram.name}`
-                  )}
-                </Button>
-              </div>
             </div>
           </div>
         )}

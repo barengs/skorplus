@@ -74,6 +74,7 @@ Route::middleware('auth:api')->group(function () {
     // Uploads
     Route::post('upload/document', [UploadController::class, 'uploadDocument']);
     Route::post('upload/avatar', [UploadController::class, 'uploadAvatar']);
+    Route::post('upload/payment-proof', [UploadController::class, 'uploadPaymentProof']);
 
     // Dashboard
     Route::get('dashboard', [DashboardController::class, 'index']);
@@ -180,6 +181,7 @@ Route::middleware('auth:api')->group(function () {
         // School Packages & Contracts
         Route::get('schools/{school}/packages', [SchoolPackageController::class, 'index']);
         Route::post('schools/{school}/packages', [SchoolPackageController::class, 'store']);
+        Route::post('schools/{school}/packages/{package}/verify-payment', [SchoolPackageController::class, 'verifyPayment']);
         Route::post('schools/{school}/packages/{package}/renew', [SchoolPackageController::class, 'renew']);
         Route::get('schools/{school}/packages/{package}/history', [SchoolPackageController::class, 'history']);
         Route::delete('schools/{school}/packages/{package}', [SchoolPackageController::class, 'destroy']);
@@ -214,7 +216,9 @@ Route::middleware('auth:api')->group(function () {
         Route::put('students/{student}', [StudentController::class, 'update']);
         Route::delete('students/{student}', [StudentController::class, 'destroy']);
 
-        // School Packages & Contracts (for school admin to view)
+        // School Packages & Contracts (for school admin to view & enroll)
         Route::get('packages', [SchoolPackageController::class, 'mySchoolPackages']);
+        Route::post('packages/enroll', [SchoolPackageController::class, 'enrollBySchoolAdmin']);
+        Route::post('packages/{package}/payment-proof', [SchoolPackageController::class, 'submitPaymentProof']);
     });
 });

@@ -210,76 +210,9 @@ class DashboardController extends Controller
 
     public function enrollProgram(Request $request): JsonResponse
     {
-        $request->validate([
-            'program_id' => 'required',
-        ]);
-
-        $user = auth('api')->user();
-        if (! $user) {
-            return response()->json(['message' => 'Unauthorized'], 401);
-        }
-
-        $learningPkg = LearningPackage::where('is_published', true)
-            ->where(function ($q) use ($request) {
-                $q->where('id', $request->program_id)
-                    ->orWhere('slug', $request->program_id);
-            })
-            ->first();
-
-        if ($learningPkg) {
-            $user->program = $learningPkg->name;
-            $user->save();
-            $courses = $learningPkg->courses()->where('is_active', true)->get();
-            $enrolledProgram = $learningPkg;
-        } else {
-            $legacyProg = Program::where('is_active', true)
-                ->where(function ($q) use ($request) {
-                    $q->where('id', $request->program_id)
-                        ->orWhere('slug', $request->program_id);
-                })
-                ->firstOrFail();
-
-            $user->program = strtolower($legacyProg->slug ?: $legacyProg->name);
-            $user->save();
-            $courses = Course::where('is_active', true)
-                ->where(function ($q) use ($legacyProg) {
-                    $q->where('program_id', $legacyProg->id)
-                        ->orWhere('program_name', $legacyProg->name)
-                        ->orWhereRaw('LOWER(program_name) = ?', [strtolower($legacyProg->slug)]);
-                })
-                ->get();
-            $enrolledProgram = $legacyProg;
-        }
-
-        $enrolledCount = 0;
-        foreach ($courses as $course) {
-            $totalLessons = $course->modules()->withCount('lessons')->get()->sum('lessons_count');
-            CourseEnrollment::firstOrCreate(
-                ['user_id' => $user->id, 'course_id' => $course->id],
-                ['total_lessons' => $totalLessons]
-            );
-            $enrolledCount++;
-        }
-
         return response()->json([
-            'message' => "Selamat! Anda berhasil mengambil Program {$enrolledProgram->name}.",
-            'program' => [
-                'id' => $enrolledProgram->id,
-                'name' => $enrolledProgram->name,
-                'slug' => $enrolledProgram->slug,
-            ],
-            'enrolled_courses_count' => $enrolledCount,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'role' => $user->roles->first()?->name,
-                'program' => $user->program,
-                'nisn' => $user->nisn,
-                'school' => $user->school,
-            ],
-        ]);
-
+            'message' => 'Pendaftaran program tidak dapat dilakukan sebelum pembayaran. Saat ini hanya Admin Sekolah terdaftar yang dapat mendaftarkan program melalui halaman pendaftaran program sekolah.',
+        ], 403);
     }
 
     private function tutorDashboard($user): JsonResponse

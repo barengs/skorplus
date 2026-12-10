@@ -42,6 +42,18 @@ export default function SchoolPackagesSection({ schoolId, schoolName, totalStude
   const [historyList, setHistoryList] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
+  // Payment Verification Modal
+  const [verifyModalOpen, setVerifyModalOpen] = useState(false);
+  const [verifyAction, setVerifyAction] = useState('approve');
+  const [verifyForm, setVerifyForm] = useState({
+    contract_number: '',
+    start_date: new Date().toISOString().split('T')[0],
+    end_date: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0],
+    max_students: 100,
+    notes: '',
+  });
+  const [verifying, setVerifying] = useState(false);
+
   const fetchPackages = async () => {
     try {
       setLoading(true);
@@ -148,6 +160,53 @@ export default function SchoolPackagesSection({ schoolId, schoolName, totalStude
     }
   };
 
+  const openVerifyModal = (pkg, action) => {
+    setSelectedPackage(pkg);
+    setVerifyAction(action);
+    const today = new Date();
+    const nextYear = new Date(today);
+    nextYear.setFullYear(nextYear.getFullYear() + 1);
+    setVerifyForm({
+      contract_number: pkg.current_contract_number || `KTR-${schoolId}-${pkg.id}-${today.getFullYear()}`,
+      start_date: today.toISOString().split('T')[0],
+      end_date: nextYear.toISOString().split('T')[0],
+      max_students: pkg.max_students || 100,
+      notes: '',
+    });
+    setVerifyModalOpen(true);
+  };
+
+  const handleVerifySubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedPackage) return;
+    setVerifying(true);
+    try {
+      const payload = verifyAction === 'approve'
+        ? {
+            action: 'approve',
+            contract_number: verifyForm.contract_number.trim(),
+            start_date: verifyForm.start_date,
+            end_date: verifyForm.end_date,
+            max_students: verifyForm.max_students ? Number(verifyForm.max_students) : null,
+            notes: verifyForm.notes.trim() || null,
+          }
+        : {
+            action: 'reject',
+            notes: verifyForm.notes.trim() || 'Bukti pembayaran ditolak oleh admin.',
+          };
+
+      const res = await api.post(`/admin/schools/${schoolId}/packages/${selectedPackage.id}/verify-payment`, payload);
+      toast.success(res.data?.message || 'Status pembayaran berhasil diperbarui.');
+      setVerifyModalOpen(false);
+      fetchPackages();
+    } catch (err) {
+      const firstErr = err.response?.data?.errors ? Object.values(err.response.data.errors).flat()[0] : null;
+      toast.error(firstErr || err.response?.data?.message || 'Gagal memproses verifikasi pembayaran');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   const handleRemovePackage = async (pkg) => {
     if (confirm(`Yakin ingin mencabut paket "${pkg.package_name}" dari sekolah ini? Siswa tidak akan dapat mengakses materi paket ini lagi.`)) {
       try {
@@ -195,7 +254,9 @@ export default function SchoolPackagesSection({ schoolId, schoolName, totalStude
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
           {packages.map((pkg) => {
-            const isExpiringSoon = !pkg.is_expired && pkg.days_remaining <= 30;
+            const isPendingPayment = pkg.status === 'pending_payment' || pkg.is_pending_payment;
+            const isRejected = pkg.status === 'rejected' || pkg.payment_status === 'rejected';
+            const isExpiringSoon = !isPendingPayment && !isRejected && !pkg.is_expired && pkg.days_remaining <= 30;
             const quotaPercent = pkg.max_students ? Math.min(100, Math.round((totalStudents / pkg.max_students) * 100)) : 0;
 
             return (
@@ -217,13 +278,17 @@ export default function SchoolPackagesSection({ schoolId, schoolName, totalStude
                         <h4 className="font-bold text-slate-900 dark:text-slate-100 text-base">{pkg.package_name}</h4>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="font-mono text-xs bg-slate-200 dark:bg-slate-800 px-2 py-0.5 rounded text-slate-700 dark:text-slate-300">
-                            {pkg.current_contract_number || 'Tanpa No. Kontrak'}
+                            {pkg.current_contract_number || (pkg.payment_reference ? `Ref: ${pkg.payment_reference}` : 'Tanpa No. Kontrak')}
                           </span>
                           <span className="text-xs text-slate-400">• {pkg.courses_count} Kursus</span>
                         </div>
                       </div>
                     </div>
-                    {pkg.is_expired ? (
+                    {isPendingPayment ? (
+                      <Badge color="amber">Menunggu Verifikasi</Badge>
+                    ) : isRejected ? (
+                      <Badge color="red">Ditolak</Badge>
+                    ) : pkg.is_expired ? (
                       <Badge color="red">Kedaluwarsa</Badge>
                     ) : isExpiringSoon ? (
                       <Badge color="amber">Segera Berakhir</Badge>
@@ -236,16 +301,47 @@ export default function SchoolPackagesSection({ schoolId, schoolName, totalStude
                     <p className="text-xs text-slate-500 line-clamp-2 mb-3">{pkg.package_description}</p>
                   )}
 
+                  {(pkg.payment_reference || pkg.payment_proof || isPendingPayment || isRejected) && (
+                    <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-lg text-xs mb-3 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-400">Referensi Bayar:</span>
+                        <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                          {pkg.payment_reference || '-'}
+                        </span>
+                      </div>
+                      {pkg.payment_proof && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-400">Bukti Pembayaran:</span>
+                          <a
+                            href={pkg.payment_proof}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            Buka Bukti →
+                          </a>
+                        </div>
+                      )}
+                      {pkg.payment_notes && (
+                        <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800">
+                          Catatan: {pkg.payment_notes}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {/* Period & Quota Stats */}
                   <div className="grid grid-cols-2 gap-3 p-3 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-lg text-xs mb-3">
                     <div>
                       <span className="text-slate-400 block text-[11px]">Masa Berlaku</span>
                       <span className="font-medium text-slate-800 dark:text-slate-200">
-                        {pkg.start_date || '-'} s/d {pkg.end_date || '-'}
+                        {pkg.start_date && pkg.end_date ? `${pkg.start_date} s/d ${pkg.end_date}` : 'Menunggu Aktivasi'}
                       </span>
-                      <span className={`block font-semibold mt-0.5 ${pkg.is_expired ? 'text-red-500' : isExpiringSoon ? 'text-amber-500' : 'text-emerald-600'}`}>
-                        {pkg.is_expired ? `Lewat ${Math.abs(pkg.days_remaining)} hari` : `Sisa ${pkg.days_remaining} hari lagi`}
-                      </span>
+                      {!isPendingPayment && !isRejected && (
+                        <span className={`block font-semibold mt-0.5 ${pkg.is_expired ? 'text-red-500' : isExpiringSoon ? 'text-amber-500' : 'text-emerald-600'}`}>
+                          {pkg.is_expired ? `Lewat ${Math.abs(pkg.days_remaining)} hari` : `Sisa ${pkg.days_remaining} hari lagi`}
+                        </span>
+                      )}
                     </div>
                     <div>
                       <span className="text-slate-400 block text-[11px]">Penggunaan Kuota</span>
@@ -296,15 +392,35 @@ export default function SchoolPackagesSection({ schoolId, schoolName, totalStude
                   >
                     <FontAwesomeIcon icon={['fas', 'clock-rotate-left']} /> Riwayat Kontrak ({pkg.renewals_count})
                   </button>
-                  <div className="flex gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-xs"
-                      onClick={() => openRenewModal(pkg)}
-                    >
-                      <FontAwesomeIcon icon={['fas', 'calendar-plus']} className="mr-1 text-emerald-500" /> Perpanjang
-                    </Button>
+                  <div className="flex flex-wrap gap-1.5">
+                    {isPendingPayment ? (
+                      <>
+                        <Button
+                          size="sm"
+                          className="text-xs"
+                          onClick={() => openVerifyModal(pkg, 'approve')}
+                        >
+                          <FontAwesomeIcon icon={['fas', 'check']} className="mr-1" /> Verifikasi &amp; Aktifkan
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs text-red-600 border-red-200 hover:bg-red-50"
+                          onClick={() => openVerifyModal(pkg, 'reject')}
+                        >
+                          Tolak
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs"
+                        onClick={() => openRenewModal(pkg)}
+                      >
+                        <FontAwesomeIcon icon={['fas', 'calendar-plus']} className="mr-1 text-emerald-500" /> Perpanjang
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"
@@ -583,6 +699,82 @@ export default function SchoolPackagesSection({ schoolId, schoolName, totalStude
                 Tutup
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Verifikasi Pembayaran Paket Sekolah */}
+      {verifyModalOpen && selectedPackage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-1">
+              {verifyAction === 'approve' ? 'Verifikasi & Aktifkan Paket' : 'Tolak Bukti Pembayaran'}
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Paket: <strong>{selectedPackage.package_name}</strong> • Ref: <span className="font-mono">{selectedPackage.payment_reference || '-'}</span>
+            </p>
+
+            <form onSubmit={handleVerifySubmit} className="space-y-4">
+              {verifyAction === 'approve' && (
+                <>
+                  <FormField label="Nomor Kontrak / MoU *">
+                    <Input
+                      value={verifyForm.contract_number}
+                      onChange={(e) => setVerifyForm({ ...verifyForm, contract_number: e.target.value })}
+                      required
+                    />
+                  </FormField>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField label="Tanggal Mulai *">
+                      <Input
+                        type="date"
+                        value={verifyForm.start_date}
+                        onChange={(e) => setVerifyForm({ ...verifyForm, start_date: e.target.value })}
+                        required
+                      />
+                    </FormField>
+                    <FormField label="Tanggal Berakhir *">
+                      <Input
+                        type="date"
+                        value={verifyForm.end_date}
+                        onChange={(e) => setVerifyForm({ ...verifyForm, end_date: e.target.value })}
+                        required
+                      />
+                    </FormField>
+                  </div>
+
+                  <FormField label="Kuota Siswa">
+                    <Input
+                      type="number"
+                      min="1"
+                      value={verifyForm.max_students}
+                      onChange={(e) => setVerifyForm({ ...verifyForm, max_students: e.target.value })}
+                    />
+                  </FormField>
+                </>
+              )}
+
+              <FormField label={verifyAction === 'approve' ? 'Catatan Verifikasi (Opsional)' : 'Alasan Penolakan *'}>
+                <textarea
+                  rows="2"
+                  required={verifyAction === 'reject'}
+                  value={verifyForm.notes}
+                  onChange={(e) => setVerifyForm({ ...verifyForm, notes: e.target.value })}
+                  placeholder={verifyAction === 'approve' ? 'Catatan verifikasi...' : 'Jelaskan alasan penolakan pembayaran...'}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100"
+                />
+              </FormField>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <Button type="button" variant="ghost" onClick={() => setVerifyModalOpen(false)} disabled={verifying}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={verifying}>
+                  {verifying ? 'Memproses...' : (verifyAction === 'approve' ? 'Verifikasi & Aktifkan' : 'Tolak Pembayaran')}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}
