@@ -88,9 +88,9 @@ class SchoolStudentsImport implements ToCollection, WithHeadingRow
                 $existingNisns[] = $nisn;
             }
 
-            // Password
+            // Password (default to NISN when provided and password column is empty)
             $rawPassword = $row['password'] ?? null;
-            $password = ! empty($rawPassword) ? trim((string) $rawPassword) : 'password123';
+            $password = ! empty($rawPassword) ? trim((string) $rawPassword) : ($nisn ?: 'password123');
 
             // Phone
             $rawPhone = $row['no_whatsapp'] ?? $row['telepon'] ?? $row['phone'] ?? $row['no_hp'] ?? null;
