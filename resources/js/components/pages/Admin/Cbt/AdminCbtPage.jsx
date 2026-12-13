@@ -779,9 +779,10 @@ export default function AdminCbtPage() {
                               : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
                           }`}
                         >
-                          Skor {session.score ?? 0}
+                          Skor {session.max_score > 0 ? `${session.total_score ?? 0} / ${session.max_score}` : (session.score ?? 0)}
                         </span>
                         <div className="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500">
+                          {session.max_score > 0 ? `${session.score ?? 0}% • ` : ''}
                           {session.submitted_at ? `Selesai ${formatSessionTime(session.submitted_at)}` : formatSessionTime(session.started_at)}
                         </div>
                       </div>

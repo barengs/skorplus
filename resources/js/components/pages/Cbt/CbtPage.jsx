@@ -341,7 +341,13 @@ export default function CbtPage() {
           setShowFrozenModal(false);
           suppressViolationRef.current = true;
           exitFullscreen();
-          toast.success(`Ujian selesai! Skor Anda: ${res.payload.score} 🎉`);
+          if (Number(res.payload?.max_score) > 0) {
+            toast.success(
+              `Ujian selesai! Skor Anda: ${res.payload.total_score ?? 0} / ${res.payload.max_score} poin (${res.payload.score ?? 0}%) 🎉`
+            );
+          } else {
+            toast.success(`Ujian selesai! Skor Anda: ${res.payload.score} 🎉`);
+          }
         } else {
           const errMsg =
             (typeof res.payload === 'string' ? res.payload : res.payload?.message) ||
@@ -855,8 +861,21 @@ export default function CbtPage() {
                         </Badge>
                       </div>
                       <div className="text-center px-6 border-l border-slate-100 dark:border-slate-800">
-                        <div className="text-4xl font-black text-blue-600 dark:text-blue-400">{session.score !== null ? session.score : '-'}</div>
-                        <p className="text-xs text-slate-500 font-semibold uppercase mt-1">Nilai Akhir</p>
+                        {session.status === 'submitted' && Number(session.max_score) > 0 ? (
+                          <>
+                            <div className="text-4xl font-black text-blue-600 dark:text-blue-400">
+                              {session.total_score ?? 0}
+                            </div>
+                            <p className="text-xs text-slate-500 font-semibold mt-1">
+                              / {session.max_score} Poin ({session.score ?? 0}%)
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <div className="text-4xl font-black text-blue-600 dark:text-blue-400">{session.score !== null ? session.score : '-'}</div>
+                            <p className="text-xs text-slate-500 font-semibold uppercase mt-1">Nilai Akhir</p>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -882,21 +901,30 @@ export default function CbtPage() {
 
   // Result screen
   if (result) {
-    const score = result.score;
-    const color = score >= 80 ? 'emerald' : score >= 60 ? 'orange' : 'red';
+    const percentageScore = Number(result.score ?? 0);
+    const maxPoints = Number(result.max_score ?? result.session?.max_score ?? 0);
+    const earnedPoints = Number(result.total_score ?? result.session?.total_score ?? 0);
+    const hasPointScale = maxPoints > 0;
+    const color = percentageScore >= 80 ? 'emerald' : percentageScore >= 60 ? 'orange' : 'red';
     const irtResult = result.irt_result || null;
     const predictedUtbk = result.predicted_score || irtResult?.predicted_utbk_score || null;
 
     return (
       <AppLayout title="Hasil Ujian">
         <div className="w-full max-w-4xl mx-auto text-center flex flex-col items-center gap-6 py-8">
-          <div className="text-7xl">{score >= 80 ? '🏆' : score >= 60 ? '👍' : '💪'}</div>
+          <div className="text-7xl">{percentageScore >= 80 ? '🏆' : percentageScore >= 60 ? '👍' : '💪'}</div>
           <div>
-            <div className="text-6xl font-black text-slate-900 dark:text-slate-100 mb-2">{score}</div>
-            <p className="text-slate-600 dark:text-slate-400">Skor Evaluasi Ujian (Skala 0 - 100)</p>
+            <div className="text-6xl font-black text-slate-900 dark:text-slate-100 mb-2">
+              {hasPointScale ? earnedPoints : percentageScore}
+            </div>
+            <p className="text-slate-600 dark:text-slate-400">
+              {hasPointScale
+                ? `Skor Evaluasi Ujian (${earnedPoints} / ${maxPoints} Poin · Akurasi Bobot ${percentageScore}%)`
+                : 'Skor Evaluasi Ujian (Skala 0 - 100)'}
+            </p>
           </div>
           <Badge color={color} className="text-sm px-4 py-1.5 font-bold">
-            {score >= 80 ? 'Sangat Baik!' : score >= 60 ? 'Cukup Baik' : 'Perlu Latihan Lagi'}
+            {percentageScore >= 80 ? 'Sangat Baik!' : percentageScore >= 60 ? 'Cukup Baik' : 'Perlu Latihan Lagi'}
           </Badge>
 
           {/* Machine Learning: Evaluasi IRT Rasch Model & Prediksi UTBK */}
@@ -964,15 +992,22 @@ export default function CbtPage() {
               </h4>
               <div className="space-y-2">
                 {result.subtest_breakdown.map((sb, i) => {
-                  const pct = sb.total > 0 ? Math.round((sb.correct / sb.total) * 100) : 0;
+                  const pct = sb.max_points > 0
+                    ? Math.round(((sb.earned_points ?? 0) / sb.max_points) * 100)
+                    : (sb.total > 0 ? Math.round((sb.correct / sb.total) * 100) : 0);
                   return (
-                    <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs gap-2 flex-wrap">
                       <div className="flex items-center gap-2">
                         <span>{sb.icon || '🧩'}</span>
                         <span className="font-semibold text-slate-800 dark:text-slate-200">{sb.subtest}</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-slate-500 font-medium">{sb.correct}/{sb.total} Benar</span>
+                        {sb.max_points > 0 && (
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">
+                            {sb.earned_points ?? 0}/{sb.max_points} Poin
+                          </span>
+                        )}
                         {sb.predicted_score && (
                           <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-200 dark:border-indigo-800">
                             {sb.predicted_score} pts (IRT)
