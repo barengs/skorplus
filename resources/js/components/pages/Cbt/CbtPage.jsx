@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import AppLayout from '../../templates/AppLayout';
@@ -41,6 +41,9 @@ export default function CbtPage() {
     violationCount = 0,
     isViolationForceSubmitted = false,
     lastViolationMessage = null,
+    pendingAnswers = {},
+    syncStatus = 'idle',
+    submitError = null,
   } = useSelector((s) => s.cbt);
 
   const [selectedType, setSelectedType] = useState(null);
@@ -54,6 +57,26 @@ export default function CbtPage() {
   const [graceTimeLeft, setGraceTimeLeft] = useState(60);
   const [showFrozenModal, setShowFrozenModal] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [autoSubmitPendingRetry, setAutoSubmitPendingRetry] = useState(false);
+
+  const submittingRef = useRef(false);
+  const suppressViolationRef = useRef(false);
+  const answersRef = useRef(answers);
+  const currentSessionRef = useRef(currentSession);
+  const pendingAnswersRef = useRef(pendingAnswers);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    currentSessionRef.current = currentSession;
+  }, [currentSession]);
+
+  useEffect(() => {
+    pendingAnswersRef.current = pendingAnswers;
+  }, [pendingAnswers]);
 
   // Full Screen & Anti-Cheat States
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -146,7 +169,7 @@ export default function CbtPage() {
 
       setIsFullscreen(isNowFullscreen);
 
-      if (!isNowFullscreen && !submitting && !result && !isFrozen) {
+      if (!isNowFullscreen && !submitting && !submittingRef.current && !suppressViolationRef.current && !result && !isFrozen) {
         setViolationReason('Anda keluar dari mode Layar Penuh. Seluruh lembar soal ditutup demi integritas ujian.');
         setShowViolationWarning(true);
         dispatch(recordViolation({
@@ -274,10 +297,111 @@ export default function CbtPage() {
     : 0;
   const isTimeExpired = currentSession ? totalRemainingSeconds <= 0 : false;
   const isExamFrozen = isFrozen || isTimeExpired;
+  const pendingCount = Object.keys(pendingAnswers || {}).length;
+
+  const flushPendingAnswers = useCallback(async () => {
+    const session = currentSessionRef.current;
+    const pendingKeys = Object.keys(pendingAnswersRef.current || {});
+    if (!session?.id || pendingKeys.length === 0 || result) return;
+
+    await Promise.all(
+      pendingKeys.map((qNumKey) => {
+        const qNum = Number(qNumKey);
+        const ans = answersRef.current?.[qNum] ?? answersRef.current?.[qNumKey];
+        if (!ans) return Promise.resolve();
+        return dispatch(
+          saveAnswer({
+            sessionId: session.id,
+            question_number: qNum,
+            selected_option: ans.selected_option ?? null,
+            is_flagged: Boolean(ans.is_flagged),
+          })
+        );
+      })
+    );
+  }, [dispatch, result]);
+
+  const performSubmit = useCallback(
+    async (isAuto = false) => {
+      const session = currentSessionRef.current;
+      if (!session?.id || submittingRef.current) return;
+
+      submittingRef.current = true;
+      try {
+        const res = await dispatch(
+          submitSession({
+            sessionId: session.id,
+            answers: answersRef.current,
+          })
+        );
+
+        if (submitSession.fulfilled.match(res)) {
+          setAutoSubmitPendingRetry(false);
+          setShowSubmitModal(false);
+          setShowFrozenModal(false);
+          suppressViolationRef.current = true;
+          exitFullscreen();
+          toast.success(`Ujian selesai! Skor Anda: ${res.payload.score} 🎉`);
+        } else {
+          const errMsg =
+            (typeof res.payload === 'string' ? res.payload : res.payload?.message) ||
+            'Gagal menyelesaikan ujian. Silakan coba serahkan ulang.';
+          if (isAuto) {
+            setAutoSubmitPendingRetry(true);
+            setShowFrozenModal(true);
+          }
+          toast.error(errMsg, { autoClose: 6000 });
+        }
+      } finally {
+        submittingRef.current = false;
+      }
+    },
+    [dispatch]
+  );
+
+  // Monitor online/offline connectivity & auto-flush queued answers / retry auto-submit when reconnected
+  useEffect(() => {
+    const handleOffline = () => {
+      setIsOnline(false);
+      if (currentSessionRef.current?.id && !result) {
+        toast.warning(
+          'Koneksi internet terputus. Jawaban Anda tetap tersimpan di perangkat dan akan dikirim ulang saat online.',
+          { autoClose: 5000 }
+        );
+      }
+    };
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (currentSessionRef.current?.id && !result) {
+        toast.info('Koneksi kembali pulih. Menyinkronkan jawaban ke server...', { autoClose: 3000 });
+        flushPendingAnswers().then(() => {
+          if (autoSubmitPendingRetry) {
+            performSubmit(true);
+          }
+        });
+      }
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [flushPendingAnswers, performSubmit, autoSubmitPendingRetry, result]);
+
+  // Flush restored offline backup answers when session becomes active while online
+  useEffect(() => {
+    if (isOnline && currentSession?.id && !isExamFrozen && !result && pendingCount > 0) {
+      flushPendingAnswers();
+    }
+  }, [currentSession?.id]);
 
   // Grace Period countdown (60 detik) saat waktu ujian habis & lembar soal dibekukan
   useEffect(() => {
-    if (!currentSession || !isExamFrozen) return;
+    if (!currentSession || !isExamFrozen || result) return;
 
     const overtime = Math.max(0, elapsedSeconds - durationSeconds);
     const initialGrace = Math.max(0, 60 - overtime);
@@ -285,9 +409,9 @@ export default function CbtPage() {
     setShowFrozenModal(true);
 
     if (initialGrace <= 0) {
-      if (!submitting) {
+      if (!submittingRef.current) {
         toast.info('Waktu tenggang 60 detik telah habis. Sistem menyerahkan ujian Anda secara otomatis.', { autoClose: 5000 });
-        dispatch(submitSession(currentSession.id));
+        performSubmit(true);
       }
       return;
     }
@@ -296,9 +420,9 @@ export default function CbtPage() {
       setGraceTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
-          if (!submitting) {
+          if (!submittingRef.current) {
             toast.info('Waktu tenggang 60 detik telah habis. Sistem menyerahkan ujian Anda secara otomatis.', { autoClose: 5000 });
-            dispatch(submitSession(currentSession.id));
+            performSubmit(true);
           }
           return 0;
         }
@@ -307,7 +431,7 @@ export default function CbtPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [currentSession?.id, isExamFrozen]);
+  }, [currentSession?.id, isExamFrozen, result, performSubmit]);
 
   // Per-Question Timer effect
   useEffect(() => {
@@ -361,6 +485,7 @@ export default function CbtPage() {
   const handleConfirmCancel = async () => {
     try {
       setCancelling(true);
+      suppressViolationRef.current = true;
       exitFullscreen();
       const res = await dispatch(cancelSession(currentSession.id));
       if (cancelSession.fulfilled.match(res)) {
@@ -375,6 +500,7 @@ export default function CbtPage() {
       toast.error('Gagal membatalkan ujian.');
     } finally {
       setCancelling(false);
+      suppressViolationRef.current = false;
     }
   };
 
@@ -384,20 +510,14 @@ export default function CbtPage() {
         sessionId: currentSession.id,
         question_number: currentQuestion,
         selected_option: currentAnswers.selected_option,
+        is_flagged: Boolean(currentAnswers.is_flagged),
       }));
     }
     setShowSubmitModal(true);
   };
 
   const handleConfirmSubmit = async () => {
-    setShowSubmitModal(false);
-    exitFullscreen();
-    const result = await dispatch(submitSession(currentSession.id));
-    if (submitSession.fulfilled.match(result)) {
-      toast.success(`Ujian selesai! Skor Anda: ${result.payload.score} 🎉`);
-    } else {
-      toast.error(result.payload || 'Gagal menyelesaikan ujian.');
-    }
+    await performSubmit(false);
   };
 
   // Select screen
@@ -899,6 +1019,36 @@ export default function CbtPage() {
           </div>
 
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+            {/* Connection & Answer Sync Indicator */}
+            {!isOnline ? (
+              <span
+                className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+                title="Koneksi internet terputus. Jawaban tersimpan lokal di perangkat Anda."
+              >
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                Offline • Tersimpan Lokal
+              </span>
+            ) : pendingCount > 0 && syncStatus === 'error' ? (
+              <button
+                type="button"
+                onClick={flushPendingAnswers}
+                className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 cursor-pointer"
+                title="Klik untuk menyinkronkan ulang jawaban yang belum terkirim"
+              >
+                <span>⚠️ Gagal Sinkron ({pendingCount}) • Coba Lagi</span>
+              </button>
+            ) : pendingCount > 0 || syncStatus === 'saving' ? (
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping" />
+                Menyimpan...
+              </span>
+            ) : (
+              <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                Tersinkron
+              </span>
+            )}
+
             {/* Total Waktu Ujian / Status Beku */}
             {isExamFrozen ? (
               <div 
@@ -1040,7 +1190,19 @@ export default function CbtPage() {
 
                     <button
                       disabled={isExamFrozen}
-                      onClick={() => !isExamFrozen && dispatch(toggleFlag(currentQuestion))}
+                      onClick={() => {
+                        if (isExamFrozen) return;
+                        const nextFlag = !currentAnswers?.is_flagged;
+                        dispatch(toggleFlag(currentQuestion));
+                        dispatch(
+                          saveAnswer({
+                            sessionId: currentSession.id,
+                            question_number: currentQuestion,
+                            selected_option: currentAnswers?.selected_option ?? null,
+                            is_flagged: nextFlag,
+                          })
+                        );
+                      }}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                         isExamFrozen ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                       } ${
@@ -1386,22 +1548,20 @@ export default function CbtPage() {
               </div>
             </div>
 
+            {submitError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs leading-relaxed">
+                <strong>Gagal mengirim ke server:</strong> {submitError}
+              </div>
+            )}
+
             <div className="flex flex-col gap-2 pt-1">
               <Button
                 variant="danger"
                 className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white font-bold text-sm shadow-md rounded-xl cursor-pointer"
                 loading={submitting}
-                onClick={async () => {
-                  setShowFrozenModal(false);
-                  const result = await dispatch(submitSession(currentSession.id));
-                  if (submitSession.fulfilled.match(result)) {
-                    toast.success(`Ujian selesai! Skor Anda: ${result.payload.score} 🎉`);
-                  } else {
-                    toast.error(result.payload || 'Gagal menyelesaikan ujian.');
-                  }
-                }}
+                onClick={() => performSubmit(false)}
               >
-                ✓ Serahkan Jawaban Sekarang
+                {submitError ? '↻ Coba Serahkan Ulang Sekarang' : '✓ Serahkan Jawaban Sekarang'}
               </Button>
               <button
                 type="button"

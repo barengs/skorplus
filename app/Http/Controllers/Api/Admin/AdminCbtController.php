@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CbtSession;
 use App\Models\Exam;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AdminCbtController extends Controller
@@ -260,6 +261,38 @@ class AdminCbtController extends Controller
             'total_active' => $sessions->where('status', 'ongoing')->count(),
             'total_completed' => $sessions->where('status', 'submitted')->count(),
             'total_sessions' => $sessions->count(),
+        ]);
+    }
+
+    /**
+     * Force-submit an ongoing student CBT session from admin monitoring.
+     */
+    public function forceSubmitSession(CbtSession $session): JsonResponse
+    {
+        $result = CbtSession::gradeAndSubmitSession(
+            $session,
+            null,
+            now(),
+            true,
+            'Diserahkan paksa oleh admin/pengawas'
+        );
+
+        if (! empty($result['invalid_status'])) {
+            return response()->json([
+                'message' => 'Sesi ujian tidak dalam status yang dapat diselesaikan.',
+            ], 422);
+        }
+
+        $alreadySubmitted = (bool) ($result['already_submitted'] ?? false);
+
+        return response()->json([
+            'message' => $alreadySubmitted
+                ? 'Sesi ujian sudah berstatus selesai sebelumnya.'
+                : 'Sesi ujian berhasil diselesaikan secara paksa.',
+            'already_submitted' => $alreadySubmitted,
+            'score' => $result['score'],
+            'predicted_score' => $result['predicted_score'],
+            'session' => $result['session'],
         ]);
     }
 }
