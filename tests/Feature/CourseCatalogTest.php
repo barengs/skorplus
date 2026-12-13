@@ -201,4 +201,64 @@ class CourseCatalogTest extends TestCase
         $this->assertEquals(1, $learningPath[0]['total_modules']);
         $this->assertEquals(1, $learningPath[0]['total_lessons']);
     }
+
+    public function test_catalog_syncs_learning_package_name_module_counts_and_excludes_heavy_program_appends(): void
+    {
+        $program = Program::create([
+            'name' => 'Intensif',
+            'slug' => 'intensif',
+            'price' => 'Rp 750.000',
+            'is_active' => true,
+        ]);
+
+        $course = Course::create([
+            'title' => 'Penalaran Kognitif Terpadu',
+            'slug' => 'penalaran-kognitif-terpadu',
+            'category' => 'TPS UTBK-SNBT',
+            'description' => '<p>Materi TPS lengkap sesuai paket admin.</p>',
+            'program_id' => $program->id,
+            'program_name' => 'Program Intensif',
+            'instructor_name' => 'Dr. Ahmad Fadli',
+            'is_active' => true,
+        ]);
+
+        $module = Module::create([
+            'course_id' => $course->id,
+            'title' => 'Bab 1: Penalaran Logis',
+            'sort_order' => 1,
+        ]);
+
+        Lesson::create([
+            'module_id' => $module->id,
+            'title' => 'Silogisme Dasar',
+            'type' => 'video',
+            'duration_seconds' => 600,
+            'sort_order' => 1,
+        ]);
+
+        Lesson::create([
+            'module_id' => $module->id,
+            'title' => 'Latihan Silogisme',
+            'type' => 'quiz',
+            'duration_seconds' => 900,
+            'sort_order' => 2,
+        ]);
+
+        $package = LearningPackage::create([
+            'name' => 'Paket SKORPLUSS FONDASI SMA 2027',
+            'slug' => 'paket-skorpluss-fondasi-sma-2027',
+            'price' => 400000,
+            'is_published' => true,
+        ]);
+        $package->courses()->attach($course->id, ['sort_order' => 1]);
+
+        $response = $this->getJson('/api/elearning/catalog');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('courses.0.display_program', 'Paket SKORPLUSS FONDASI SMA 2027')
+            ->assertJsonPath('courses.0.package_names.0', 'Paket SKORPLUSS FONDASI SMA 2027')
+            ->assertJsonPath('courses.0.modules_count', 1)
+            ->assertJsonPath('courses.0.lessons_count', 2)
+            ->assertJsonMissingPath('courses.0.program.learning_path');
+    }
 }

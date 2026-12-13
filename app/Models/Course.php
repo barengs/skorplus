@@ -85,12 +85,21 @@ class Course extends Model
 
     public function getDisplayProgramAttribute(): string
     {
+        if ($this->relationLoaded('learningPackages') && $this->learningPackages->isNotEmpty()) {
+            $firstPackage = $this->learningPackages->first();
+            $extraCount = $this->learningPackages->count() - 1;
+
+            return $extraCount > 0
+                ? "{$firstPackage->name} +{$extraCount}"
+                : (string) $firstPackage->name;
+        }
+
         if ($this->program_name) {
             return $this->program_name;
         }
 
         return $this->relationLoaded('program')
-            ? ($this->program?->name ?? 'Program Intensif')
-            : 'Program Intensif';
+            ? ($this->program?->name ?? 'Program SkorPluss')
+            : 'Program SkorPluss';
     }
 }

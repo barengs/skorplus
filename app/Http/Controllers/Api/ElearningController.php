@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\LessonProgress;
+use App\Models\User;
 use App\Models\VisitorLog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 class ElearningController extends Controller
@@ -13,16 +15,7 @@ class ElearningController extends Controller
     public function courses(Request $request)
     {
         $user = auth('api')->user();
-
-        $query = Course::with(['instructor', 'program'])
-            ->withCount('enrollments')
-            ->where('is_active', true);
-
-        if ($user) {
-            $query->with(['enrollments' => function ($eq) use ($user) {
-                $eq->where('user_id', $user->id);
-            }]);
-        }
+        $query = $this->buildPublicCourseQuery($user);
 
         if ($request->filled('category')) {
             $query->where('category', $request->category);
@@ -30,21 +23,16 @@ class ElearningController extends Controller
 
         if ($request->filled('search')) {
             $s = $request->search;
-            $query->where(function ($q) use ($s) {
+            $query->where(function ($q) use ($s): void {
                 $q->where('title', 'like', "%{$s}%")
                     ->orWhere('description', 'like', "%{$s}%")
                     ->orWhere('instructor_name', 'like', "%{$s}%");
             });
         }
 
-        $courses = $query->orderBy('sort_order')->get();
-
-        $courses = $courses->map(function ($c) {
-            $c->participants = $c->enrollments_count ?? 0;
-            $c->is_enrolled = $c->enrollments && $c->enrollments->count() > 0;
-
-            return $c;
-        });
+        $courses = $query->orderBy('sort_order')
+            ->get()
+            ->map(fn (Course $course): Course => $this->formatCatalogCourse($course));
 
         return response()->json($courses);
     }
@@ -54,29 +42,23 @@ class ElearningController extends Controller
         VisitorLog::recordGuestVisit($request, 'page', 'course_catalog', '/kursus', 'Katalog Kursus');
         $user = auth('api')->user();
 
-        $query = Course::with(['instructor', 'program'])
-            ->withCount('enrollments')
-            ->where('is_active', true);
-
-        if ($user) {
-            $query->with(['enrollments' => function ($eq) use ($user) {
-                $eq->where('user_id', $user->id);
-            }]);
-        }
-
-        $allCourses = $query->orderBy('sort_order')->get()->map(function ($c) {
-            $c->participants = $c->enrollments_count ?? 0;
-            $c->is_enrolled = $c->enrollments && $c->enrollments->count() > 0;
-
-            return $c;
-        });
+        $allCourses = $this->buildPublicCourseQuery($user)
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn (Course $course): Course => $this->formatCatalogCourse($course));
 
         $popularCourses = $allCourses->where('is_popular', true)->values();
         if ($popularCourses->isEmpty()) {
             $popularCourses = $allCourses->sortByDesc('rating')->take(6)->values();
         }
 
-        $categories = $allCourses->pluck('category')->filter()->unique()->values();
+        $categories = $allCourses
+            ->pluck('category')
+            ->filter()
+            ->map(fn ($category): string => trim((string) $category))
+            ->filter()
+            ->unique()
+            ->values();
 
         return response()->json([
             'popular_courses' => $popularCourses,
@@ -85,21 +67,58 @@ class ElearningController extends Controller
         ]);
     }
 
+    private function buildPublicCourseQuery(?User $user): Builder
+    {
+        return Course::with([
+            'instructor:id,name',
+            'program:id,name,slug',
+            'learningPackages' => function ($pq): void {
+                $pq->where('is_published', true)
+                    ->select('learning_packages.id', 'learning_packages.name', 'learning_packages.slug');
+            },
+        ])
+            ->withCount(['enrollments', 'modules', 'lessons'])
+            ->where('is_active', true)
+            ->when($user, function ($q) use ($user): void {
+                $q->with(['enrollments' => function ($eq) use ($user): void {
+                    $eq->where('user_id', $user->id);
+                }]);
+            });
+    }
+
+    private function formatCatalogCourse(Course $course): Course
+    {
+        $course->program?->setAppends([]);
+        $course->participants = $course->enrollments_count ?? 0;
+        $course->is_enrolled = $course->enrollments && $course->enrollments->count() > 0;
+        $course->package_names = $course->relationLoaded('learningPackages')
+            ? $course->learningPackages->pluck('name')->values()->all()
+            : [];
+
+        return $course;
+    }
+
     public function courseDetail(Request $request, $slug)
     {
         $user = auth('api')->user();
 
         $course = Course::with([
-            'instructor',
-            'program',
-            'learningPackages',
-            'modules' => function ($mq) {
+            'instructor:id,name',
+            'program:id,name,slug',
+            'learningPackages' => function ($pq): void {
+                $pq->where('is_published', true)
+                    ->select('learning_packages.id', 'learning_packages.name', 'learning_packages.slug');
+            },
+            'modules' => function ($mq): void {
                 $mq->orderBy('sort_order');
             },
-            'modules.lessons' => function ($lq) {
+            'modules.lessons' => function ($lq): void {
                 $lq->orderBy('sort_order');
             },
         ])->where('slug', $slug)->firstOrFail();
+
+        $course->program?->setAppends([]);
+        $course->package_names = $course->learningPackages->pluck('name')->values()->all();
 
         VisitorLog::recordGuestVisit($request, 'course', 'course_detail', '/kursus/'.$course->slug, $course->title, $course->id);
 
