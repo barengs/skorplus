@@ -1186,6 +1186,82 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
+                {/* Agent & Device Detector Breakdown */}
+                <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm flex items-center gap-2">
+                      <FontAwesomeIcon icon={['fas', 'robot']} className="text-indigo-500" />
+                      Deteksi Agent &amp; Perangkat Pengunjung
+                    </h4>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">
+                        Desktop: <strong>{visitorStats?.device_breakdown?.desktop ?? 0}</strong>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">
+                        Mobile: <strong>{visitorStats?.device_breakdown?.mobile ?? 0}</strong>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">
+                        Tablet: <strong>{visitorStats?.device_breakdown?.tablet ?? 0}</strong>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">
+                        Bot/Agent: <strong>{visitorStats?.device_breakdown?.bot ?? 0}</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-3.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">Manusia (Browser)</div>
+                        <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+                          {loading ? '—' : (visitorStats?.human_visits ?? 0)}
+                        </div>
+                      </div>
+                      <FontAwesomeIcon icon={['fas', 'user']} className="text-2xl text-emerald-500/80 shrink-0" />
+                    </div>
+
+                    <div className="p-3.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">AI Agent</div>
+                        <div className="text-xl font-black text-indigo-600 dark:text-indigo-400">
+                          {loading ? '—' : (visitorStats?.ai_agent_visits ?? 0)}
+                        </div>
+                      </div>
+                      <FontAwesomeIcon icon={['fas', 'microchip']} className="text-2xl text-indigo-500/80 shrink-0" />
+                    </div>
+
+                    <div className="p-3.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/40 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">Bot / Crawler</div>
+                        <div className="text-xl font-black text-amber-600 dark:text-amber-400">
+                          {loading ? '—' : (visitorStats?.bot_visits ?? 0)}
+                        </div>
+                      </div>
+                      <FontAwesomeIcon icon={['fas', 'robot']} className="text-2xl text-amber-500/80 shrink-0" />
+                    </div>
+                  </div>
+
+                  {visitorStats?.top_agents?.length > 0 && (
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-500 mr-1">Agent Terdeteksi Terbanyak:</span>
+                      {visitorStats.top_agents.map((ag, idx) => (
+                        <span
+                          key={`${ag.agent_type}-${ag.agent_name}-${idx}`}
+                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                            ag.agent_type === 'ai_agent'
+                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/60'
+                              : ag.agent_type === 'bot'
+                              ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60'
+                              : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                          }`}
+                        >
+                          {ag.agent_name} ({ag.visits_count}x)
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Visitor Details Grid: Top Viewed Courses & Recent Guest Visits */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Top Viewed Courses by Guest Visitors */}
@@ -1258,7 +1334,22 @@ export default function DashboardPage() {
                               </p>
                               <p className="text-[11px] text-slate-500 truncate">{visit.path}</p>
                             </div>
-                            <div className="text-right shrink-0 flex items-center gap-2">
+                            <div className="text-right shrink-0 flex flex-wrap items-center justify-end gap-1.5">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  visit.agent_type === 'ai_agent'
+                                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                                    : visit.agent_type === 'bot'
+                                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                    : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                                }`}
+                              >
+                                {visit.agent_type === 'ai_agent'
+                                  ? `AI Agent · ${visit.agent_name || 'AI'}`
+                                  : visit.agent_type === 'bot'
+                                  ? `Bot · ${visit.agent_name || 'Bot'}`
+                                  : `${visit.device_type === 'mobile' ? 'Mobile' : visit.device_type === 'tablet' ? 'Tablet' : 'Desktop'} · ${visit.agent_name || 'Browser'}`}
+                              </span>
                               <span
                                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                   visit.visit_type === 'course'
