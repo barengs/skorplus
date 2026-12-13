@@ -1,6 +1,65 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import api from '../../services/api';
 
+const CBT_BACKUP_PREFIX = 'skorpluss_cbt_backup_';
+
+const saveBackupToStorage = (sessionId, answers, pendingAnswers = {}) => {
+  if (!sessionId) return;
+  try {
+    localStorage.setItem(
+      `${CBT_BACKUP_PREFIX}${sessionId}`,
+      JSON.stringify({ answers, pendingAnswers, updatedAt: Date.now() })
+    );
+  } catch (e) {
+    // Ignore storage quota errors
+  }
+};
+
+const loadBackupFromStorage = (sessionId) => {
+  if (!sessionId) return null;
+  try {
+    const raw = localStorage.getItem(`${CBT_BACKUP_PREFIX}${sessionId}`);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+};
+
+const clearBackupFromStorage = (sessionId) => {
+  if (!sessionId) return;
+  try {
+    localStorage.removeItem(`${CBT_BACKUP_PREFIX}${sessionId}`);
+  } catch (e) {
+    // Ignore storage errors
+  }
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const shouldRetryRequest = (err) => {
+  if (!err?.response) return true;
+  const status = err.response.status;
+  return status >= 500 || status === 408 || status === 429;
+};
+
+const retryableRequest = async (fn, delays = [600, 1500]) => {
+  let lastError;
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      if (attempt < delays.length && shouldRetryRequest(err)) {
+        await sleep(delays[attempt]);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError;
+};
+
 export const fetchAvailableExams = createAsyncThunk('cbt/fetchAvailableExams', async (_, { rejectWithValue }) => {
   try {
     const { data } = await api.get('/cbt/available-exams');
@@ -30,19 +89,34 @@ export const startSession = createAsyncThunk('cbt/start', async (payload, { reje
 
 export const saveAnswer = createAsyncThunk('cbt/saveAnswer', async ({ sessionId, ...body }, { rejectWithValue }) => {
   try {
-    await api.post(`/cbt/sessions/${sessionId}/answer`, body);
+    await retryableRequest(() => api.post(`/cbt/sessions/${sessionId}/answer`, body), [600, 1500]);
     return body;
   } catch (err) {
-    return rejectWithValue(err.response?.data?.message);
+    return rejectWithValue({
+      message: err.response?.data?.message || (!err.response ? 'Koneksi terputus saat menyimpan jawaban.' : 'Gagal menyimpan jawaban.'),
+      is_frozen: Boolean(err.response?.data?.is_frozen),
+      isNetworkError: !err.response,
+      question_number: body.question_number,
+    });
   }
 });
 
-export const submitSession = createAsyncThunk('cbt/submit', async (sessionId, { rejectWithValue }) => {
+export const submitSession = createAsyncThunk('cbt/submit', async (arg, { rejectWithValue }) => {
+  const isObject = arg && typeof arg === 'object';
+  const sessionId = isObject ? arg.sessionId : arg;
+  const answers = isObject ? arg.answers : undefined;
+  const payload = answers ? { answers } : {};
+
   try {
-    const { data } = await api.post(`/cbt/sessions/${sessionId}/submit`);
+    const { data } = await retryableRequest(() => api.post(`/cbt/sessions/${sessionId}/submit`, payload), [1000, 2000, 4000]);
     return data;
   } catch (err) {
-    return rejectWithValue(err.response?.data?.message ?? 'Gagal submit ujian.');
+    return rejectWithValue({
+      message: err.response?.data?.message ?? (!err.response
+        ? 'Koneksi terputus saat menyerahkan ujian. Jawaban tetap tersimpan lokal, silakan coba lagi.'
+        : 'Gagal submit ujian.'),
+      isNetworkError: !err.response,
+    });
   }
 });
 
@@ -102,19 +176,33 @@ const cbtSlice = createSlice({
     isViolationForceSubmitted: false,
     lastViolationMessage: null,
     resumedRemainingSeconds: null,
+    pendingAnswers: {},
+    syncStatus: 'idle', // 'idle' | 'saving' | 'saved' | 'offline' | 'error'
+    submitError: null,
   },
   reducers: {
     setCurrentQuestion(state, action) { state.currentQuestion = action.payload; },
     setLocalAnswer(state, action) {
       const { question_number, selected_option, is_flagged } = action.payload;
       state.answers[question_number] = { selected_option, is_flagged: is_flagged ?? state.answers[question_number]?.is_flagged ?? false };
+      if (state.currentSession?.id) {
+        state.pendingAnswers[question_number] = true;
+        saveBackupToStorage(state.currentSession.id, state.answers, state.pendingAnswers);
+      }
     },
     toggleFlag(state, action) {
       const n = action.payload;
       if (state.answers[n]) state.answers[n].is_flagged = !state.answers[n].is_flagged;
       else state.answers[n] = { selected_option: null, is_flagged: true };
+      if (state.currentSession?.id) {
+        state.pendingAnswers[n] = true;
+        saveBackupToStorage(state.currentSession.id, state.answers, state.pendingAnswers);
+      }
     },
     clearSession(state) {
+      if (state.currentSession?.id) {
+        clearBackupFromStorage(state.currentSession.id);
+      }
       state.currentSession = null;
       state.questions = [];
       state.answers = {};
@@ -124,6 +212,12 @@ const cbtSlice = createSlice({
       state.isViolationForceSubmitted = false;
       state.lastViolationMessage = null;
       state.resumedRemainingSeconds = null;
+      state.pendingAnswers = {};
+      state.syncStatus = 'idle';
+      state.submitError = null;
+    },
+    clearSubmitError(state) {
+      state.submitError = null;
     },
     setResumedRemainingSeconds(state, action) {
       state.resumedRemainingSeconds = action.payload;
@@ -149,7 +243,23 @@ const cbtSlice = createSlice({
         if (action.payload) {
           state.currentSession = action.payload.session;
           state.questions = action.payload.questions || [];
-          state.answers = action.payload.answers || {};
+          const serverAnswers = action.payload.answers || {};
+          const backup = loadBackupFromStorage(action.payload.session?.id);
+          const mergedAnswers = { ...serverAnswers };
+          const restoredPending = {};
+
+          if (backup?.answers && backup?.pendingAnswers) {
+            Object.keys(backup.pendingAnswers).forEach((qNum) => {
+              if (backup.answers[qNum]) {
+                mergedAnswers[qNum] = backup.answers[qNum];
+                restoredPending[qNum] = true;
+              }
+            });
+          }
+
+          state.answers = mergedAnswers;
+          state.pendingAnswers = restoredPending;
+          state.syncStatus = Object.keys(restoredPending).length > 0 ? 'offline' : 'saved';
           state.violationCount = action.payload.session?.violation_count || 0;
           state.resumedRemainingSeconds = action.payload.remaining_seconds;
         }
@@ -157,12 +267,29 @@ const cbtSlice = createSlice({
       .addCase(fetchActiveSession.rejected, (state) => {
         state.activeSessionChecked = true;
       })
-      .addCase(startSession.pending, (state) => { state.loading = true; state.error = null; })
+      .addCase(startSession.pending, (state) => { state.loading = true; state.error = null; state.submitError = null; })
       .addCase(startSession.fulfilled, (state, action) => {
         state.loading = false;
         state.currentSession = action.payload.session;
         state.questions = action.payload.questions;
-        state.answers = action.payload.answers || {};
+        const serverAnswers = action.payload.answers || {};
+        const backup = loadBackupFromStorage(action.payload.session?.id);
+        const mergedAnswers = { ...serverAnswers };
+        const restoredPending = {};
+
+        if (backup?.answers && backup?.pendingAnswers) {
+          Object.keys(backup.pendingAnswers).forEach((qNum) => {
+            if (backup.answers[qNum]) {
+              mergedAnswers[qNum] = backup.answers[qNum];
+              restoredPending[qNum] = true;
+            }
+          });
+        }
+
+        state.answers = mergedAnswers;
+        state.pendingAnswers = restoredPending;
+        state.syncStatus = Object.keys(restoredPending).length > 0 ? 'offline' : 'saved';
+        state.submitError = null;
         state.currentQuestion = 1;
         state.violationCount = action.payload.session?.violation_count || 0;
         state.isViolationForceSubmitted = false;
@@ -178,13 +305,47 @@ const cbtSlice = createSlice({
           state.quotaInfo = action.payload.quota_info;
         }
       })
+      .addCase(saveAnswer.pending, (state, action) => {
+        const qNum = action.meta.arg?.question_number;
+        if (qNum !== undefined) {
+          state.pendingAnswers[qNum] = true;
+        }
+        state.syncStatus = 'saving';
+      })
+      .addCase(saveAnswer.fulfilled, (state, action) => {
+        const qNum = action.payload?.question_number;
+        if (qNum !== undefined) {
+          delete state.pendingAnswers[qNum];
+        }
+        state.syncStatus = Object.keys(state.pendingAnswers).length === 0 ? 'saved' : 'saving';
+        if (state.currentSession?.id) {
+          saveBackupToStorage(state.currentSession.id, state.answers, state.pendingAnswers);
+        }
+      })
       .addCase(saveAnswer.rejected, (state, action) => {
-        // Answer error handling
+        const qNum = action.payload?.question_number ?? action.meta.arg?.question_number;
+        if (action.payload?.is_frozen) {
+          if (qNum !== undefined) {
+            delete state.pendingAnswers[qNum];
+          }
+          state.syncStatus = 'saved';
+          return;
+        }
+        if (qNum !== undefined) {
+          state.pendingAnswers[qNum] = true;
+        }
+        state.syncStatus = action.payload?.isNetworkError ? 'offline' : 'error';
+        if (state.currentSession?.id) {
+          saveBackupToStorage(state.currentSession.id, state.answers, state.pendingAnswers);
+        }
       })
       .addCase(recordViolation.fulfilled, (state, action) => {
         state.violationCount = action.payload.violation_count ?? state.violationCount + 1;
         state.lastViolationMessage = action.payload.message;
         if (action.payload.force_submitted) {
+          if (state.currentSession?.id) {
+            clearBackupFromStorage(state.currentSession.id);
+          }
           state.isViolationForceSubmitted = true;
           state.result = {
             score: action.payload.session?.score ?? 0,
@@ -196,11 +357,33 @@ const cbtSlice = createSlice({
           }
         }
       })
-      .addCase(submitSession.pending, (state) => { state.submitting = true; })
-      .addCase(submitSession.fulfilled, (state, action) => { state.submitting = false; state.result = action.payload; })
-      .addCase(submitSession.rejected, (state, action) => { state.submitting = false; state.error = action.payload; })
+      .addCase(submitSession.pending, (state) => {
+        state.submitting = true;
+        state.submitError = null;
+      })
+      .addCase(submitSession.fulfilled, (state, action) => {
+        if (state.currentSession?.id) {
+          clearBackupFromStorage(state.currentSession.id);
+        }
+        state.submitting = false;
+        state.submitError = null;
+        state.pendingAnswers = {};
+        state.syncStatus = 'saved';
+        state.result = action.payload;
+      })
+      .addCase(submitSession.rejected, (state, action) => {
+        const msg = typeof action.payload === 'string'
+          ? action.payload
+          : (action.payload?.message || 'Gagal submit ujian.');
+        state.submitting = false;
+        state.submitError = msg;
+        state.error = msg;
+      })
       .addCase(cancelSession.pending, (state) => { state.loading = true; })
       .addCase(cancelSession.fulfilled, (state) => {
+        if (state.currentSession?.id) {
+          clearBackupFromStorage(state.currentSession.id);
+        }
         state.loading = false;
         state.currentSession = null;
         state.questions = [];
@@ -210,6 +393,9 @@ const cbtSlice = createSlice({
         state.violationCount = 0;
         state.isViolationForceSubmitted = false;
         state.resumedRemainingSeconds = null;
+        state.pendingAnswers = {};
+        state.syncStatus = 'idle';
+        state.submitError = null;
       })
       .addCase(cancelSession.rejected, (state, action) => {
         state.loading = false;
@@ -219,5 +405,5 @@ const cbtSlice = createSlice({
   },
 });
 
-export const { setCurrentQuestion, setLocalAnswer, toggleFlag, clearSession, setResumedRemainingSeconds } = cbtSlice.actions;
+export const { setCurrentQuestion, setLocalAnswer, toggleFlag, clearSession, clearSubmitError, setResumedRemainingSeconds } = cbtSlice.actions;
 export default cbtSlice.reducer;

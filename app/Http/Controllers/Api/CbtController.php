@@ -11,10 +11,11 @@ use App\Models\ExamType;
 use App\Models\LearningPackage;
 use App\Models\Program;
 use App\Models\Question;
-use App\Services\ItemResponseTheoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 class CbtController extends Controller
@@ -39,8 +40,10 @@ class CbtController extends Controller
     {
         $user = auth('api')->user();
 
-        // Auto-submit any expired sessions first so they don't linger
-        CbtSession::autoSubmitExpiredSessions();
+        // Auto-submit any expired sessions for this user first so they don't linger
+        if ($user) {
+            CbtSession::autoSubmitExpiredSessions($user->id);
+        }
 
         $userSubmittedSessions = $user ? CbtSession::where('user_id', $user->id)
             ->where('status', 'submitted')
@@ -149,9 +152,12 @@ class CbtController extends Controller
      */
     public function sessions(): JsonResponse
     {
-        CbtSession::autoSubmitExpiredSessions();
+        $userId = auth('api')->id();
+        if ($userId) {
+            CbtSession::autoSubmitExpiredSessions($userId);
+        }
 
-        $sessions = CbtSession::where('user_id', auth('api')->id())
+        $sessions = CbtSession::where('user_id', $userId)
             ->where('status', '!=', 'cancelled')
             ->latest()
             ->get();
@@ -165,7 +171,9 @@ class CbtController extends Controller
     public function getActiveSession(): JsonResponse
     {
         $userId = auth('api')->id();
-        CbtSession::autoSubmitExpiredSessions();
+        if ($userId) {
+            CbtSession::autoSubmitExpiredSessions($userId);
+        }
 
         $session = CbtSession::where('user_id', $userId)
             ->where('status', 'ongoing')
@@ -341,8 +349,10 @@ class CbtController extends Controller
 
         $userId = auth('api')->id();
 
-        // 1. Auto-submit any expired ongoing sessions so they don't linger
-        CbtSession::autoSubmitExpiredSessions();
+        // 1. Auto-submit any expired ongoing sessions for this user so they don't linger
+        if ($userId) {
+            CbtSession::autoSubmitExpiredSessions($userId);
+        }
 
         // 2. Cooldown check: cegah siswa mengulang ujian secara beruntun (estafet) tanpa jeda waktu
         $lastSubmitted = CbtSession::where('user_id', $userId)
@@ -495,54 +505,77 @@ class CbtController extends Controller
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
-        if ($session->status !== 'ongoing') {
+        $type = $request->input('type', 'focus_loss'); // fullscreen_exit, tab_switch, focus_loss, window_blur
+        $description = $request->input('description', 'Meninggalkan layar ujian / membuka aplikasi lain');
+        $maxViolations = 3;
+
+        $outcome = DB::transaction(function () use ($session, $type, $description, $maxViolations): array {
+            $locked = CbtSession::whereKey($session->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'ongoing') {
+                return ['inactive' => true];
+            }
+
+            $violationCount = ((int) $locked->violation_count) + 1;
+            $logs = $locked->violation_logs ?? [];
+            $logs[] = [
+                'type' => $type,
+                'description' => $description,
+                'time' => now()->toIso8601String(),
+                'violation_number' => $violationCount,
+            ];
+
+            $locked->violation_count = $violationCount;
+            $locked->last_violation_at = Carbon::now();
+            $locked->violation_logs = $logs;
+
+            $forceSubmitted = $violationCount >= $maxViolations;
+            if ($forceSubmitted) {
+                $locked->is_violation_submitted = true;
+            }
+            $locked->save();
+
+            return [
+                'inactive' => false,
+                'locked' => $locked,
+                'violation_count' => $violationCount,
+                'force_submitted' => $forceSubmitted,
+            ];
+        });
+
+        if ($outcome['inactive']) {
             return response()->json(['message' => 'Sesi sudah tidak aktif.'], 422);
         }
 
-        $type = $request->input('type', 'focus_loss'); // fullscreen_exit, tab_switch, focus_loss, window_blur
-        $description = $request->input('description', 'Meninggalkan layar ujian / membuka aplikasi lain');
+        /** @var CbtSession $lockedSession */
+        $lockedSession = $outcome['locked'];
+        $violationCount = $outcome['violation_count'];
 
-        $violationCount = ((int) $session->violation_count) + 1;
-        $logs = $session->violation_logs ?? [];
-        $logs[] = [
-            'type' => $type,
-            'description' => $description,
-            'time' => now()->toIso8601String(),
-            'violation_number' => $violationCount,
-        ];
-
-        $session->violation_count = $violationCount;
-        $session->last_violation_at = Carbon::now();
-        $session->violation_logs = $logs;
-
-        AuditLog::record(
-            'CBT_EXAM_VIOLATION',
-            "Siswa {$session->user?->name} terdeteksi melakukan pelanggaran ujian CBT (#{$violationCount}): {$description}",
-            'cbt',
-            $session->exam,
-            ['session_id' => $session->id, 'violation_count' => $violationCount, 'type' => $type]
-        );
-
-        $maxViolations = 3;
-        $forceSubmitted = false;
+        try {
+            AuditLog::record(
+                'CBT_EXAM_VIOLATION',
+                "Siswa {$lockedSession->user?->name} terdeteksi melakukan pelanggaran ujian CBT (#{$violationCount}): {$description}",
+                'cbt',
+                $lockedSession->exam,
+                ['session_id' => $lockedSession->id, 'violation_count' => $violationCount, 'type' => $type]
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Failed to record CBT violation audit log', [
+                'session_id' => $lockedSession->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
         // Jika mencapai atau melebihi batas toleransi pelanggaran, kunci & auto-submit
-        if ($violationCount >= $maxViolations) {
-            $session->is_violation_submitted = true;
-            $session->save();
-
-            CbtSession::gradeAndSubmitSession($session);
-            $forceSubmitted = true;
+        if ($outcome['force_submitted']) {
+            CbtSession::gradeAndSubmitSession($lockedSession, null, now(), true, 'Auto-submit pelanggaran integritas');
 
             return response()->json([
                 'message' => "Batas maksimal toleransi pelanggaran ({$maxViolations}x) telah tercapai. Ujian Anda otomatis diserahkan oleh sistem karena terdeteksi meninggalkan layar ujian.",
                 'violation_count' => $violationCount,
                 'force_submitted' => true,
-                'session' => $session->fresh(),
+                'session' => $lockedSession->fresh(),
             ]);
         }
-
-        $session->save();
 
         return response()->json([
             'message' => "Peringatan pelanggaran #{$violationCount} tercatat.",
@@ -599,146 +632,41 @@ class CbtController extends Controller
     }
 
     /**
-     * Submit the session and calculate score.
+     * Submit the session and calculate score (idempotent + offline answer sync + row lock).
      */
-    public function submit(CbtSession $session): JsonResponse
+    public function submit(Request $request, CbtSession $session): JsonResponse
     {
         if ($session->user_id !== auth('api')->id()) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
-        if ($session->status !== 'ongoing') {
-            return response()->json(['message' => 'Sesi sudah disubmit.'], 422);
-        }
 
-        // Get questions from stored session question layout if available, or fallback
-        $questions = $session->question_order;
-        if (empty($questions) && $session->exam_id) {
-            $exam = Exam::find($session->exam_id);
-            $questions = $exam ? $this->getQuestionsFromExam($exam) : [];
-        }
-        if (empty($questions)) {
-            $questions = [];
-        }
-
-        $answers = CbtAnswer::where('cbt_session_id', $session->id)
-            ->whereNotNull('selected_option')
-            ->get()
-            ->keyBy('question_number');
-
-        $totalScore = 0;
-        $correctCount = 0;
-        $totalQuestions = count($questions);
-        $subtestBreakdown = [];
-
-        // Calculate score based on correct answers
-        foreach ($questions as $index => $questionData) {
-            $questionNumber = $index + 1;
-            $userAnswer = $answers->get($questionNumber);
-            $subtestName = $questionData['subtest'] ?? ($questionData['subject'] ?? 'Umum');
-
-            if (! isset($subtestBreakdown[$subtestName])) {
-                $subtestBreakdown[$subtestName] = [
-                    'subtest' => $subtestName,
-                    'total' => 0,
-                    'correct' => 0,
-                    'icon' => $questionData['exam_type']['icon'] ?? '📝',
-                ];
-            }
-            $subtestBreakdown[$subtestName]['total']++;
-
-            $isCorrect = false;
-
-            if ($userAnswer && isset($questionData['correct_option'])) {
-                $qType = $questionData['question_type'] ?? 'single_choice';
-
-                if ($qType === 'multiple_choice' || $qType === 'complex_choice') {
-                    $userSelected = is_array($userAnswer->selected_option)
-                        ? $userAnswer->selected_option
-                        : array_map('trim', explode(',', (string) $userAnswer->selected_option));
-
-                    $correctKeys = is_array($questionData['correct_option'])
-                        ? $questionData['correct_option']
-                        : array_map('trim', explode(',', (string) $questionData['correct_option']));
-
-                    sort($userSelected);
-                    sort($correctKeys);
-
-                    if (! empty($userSelected) && $userSelected === $correctKeys) {
-                        $isCorrect = true;
-                    }
-                } elseif ($qType === 'short_answer') {
-                    $cleanUser = preg_replace('/\s+/', '', strtolower(trim((string) $userAnswer->selected_option)));
-                    $cleanTarget = preg_replace('/\s+/', '', strtolower(trim((string) $questionData['correct_option'])));
-
-                    if ($cleanUser !== '' && $cleanUser === $cleanTarget) {
-                        $isCorrect = true;
-                    }
-                } else {
-                    // single_choice
-                    if (trim(strtoupper((string) $userAnswer->selected_option)) === trim(strtoupper((string) $questionData['correct_option']))) {
-                        $isCorrect = true;
-                    }
-                }
-            }
-
-            if ($isCorrect) {
-                $correctCount++;
-                $totalScore += $questionData['points'] ?? 1;
-                $subtestBreakdown[$subtestName]['correct']++;
-            }
-        }
-
-        // Normalize score to 0-100
-        $maxScore = $totalQuestions; // Assuming 1 point per question for normalization
-        $normalizedScore = $maxScore > 0 ? round(($correctCount / $maxScore) * 100) : 0;
-
-        // Machine Learning: Evaluasi Kemampuan Laten (Item Response Theory - Rasch Model)
-        $irtService = app(ItemResponseTheoryService::class);
-        $irtResult = $irtService->evaluateSession($session, $questions, $answers);
-
-        // Perkaya subtestBreakdown dengan estimasi theta & prediksi skor IRT per subtes
-        foreach ($subtestBreakdown as $name => &$st) {
-            $matchingIrt = collect($irtResult['subtest_breakdown'])->firstWhere('subtest', $name);
-            if ($matchingIrt) {
-                $st['theta'] = $matchingIrt['theta'];
-                $st['predicted_score'] = $matchingIrt['predicted_score'];
-            }
-        }
-        unset($st);
-
-        $session->update([
-            'status' => 'submitted',
-            'submitted_at' => now(),
-            'score' => $normalizedScore,
-            'total_score' => $totalScore,
-            'subtest_scores' => array_values($subtestBreakdown),
-            'predicted_score' => $irtResult['predicted_utbk_score'],
-            'strengths' => $irtResult['strengths'],
-            'weaknesses' => $irtResult['weaknesses'],
+        $validated = $request->validate([
+            'answers' => 'nullable|array',
         ]);
 
-        AuditLog::record(
-            'SUBMIT_EXAM',
-            "Siswa {$session->user?->name} menyelesaikan sesi ujian '{$session->exam_title}' dengan skor {$normalizedScore} pts (Prediksi IRT UTBK: {$irtResult['predicted_utbk_score']}).",
-            'cbt',
-            $session->exam,
-            [
-                'score' => $normalizedScore,
-                'predicted_score' => $irtResult['predicted_utbk_score'],
-                'theta' => $irtResult['theta'],
-                'session_id' => $session->id,
-            ]
+        $result = CbtSession::gradeAndSubmitSession(
+            $session,
+            $validated['answers'] ?? null,
+            null,
+            true
         );
 
+        if (! empty($result['invalid_status'])) {
+            return response()->json(['message' => 'Sesi tidak dapat disubmit.'], 422);
+        }
+
+        $alreadySubmitted = (bool) ($result['already_submitted'] ?? false);
+
         return response()->json([
-            'message' => 'Ujian berhasil diselesaikan.',
-            'score' => $normalizedScore,
-            'correct_count' => $correctCount,
-            'total_questions' => $totalQuestions,
-            'subtest_breakdown' => array_values($subtestBreakdown),
-            'predicted_score' => $irtResult['predicted_utbk_score'],
-            'irt_result' => $irtResult,
-            'session' => $session->fresh(),
+            'message' => $alreadySubmitted ? 'Ujian sudah diselesaikan sebelumnya.' : 'Ujian berhasil diselesaikan.',
+            'already_submitted' => $alreadySubmitted,
+            'score' => $result['score'],
+            'correct_count' => $result['correct_count'],
+            'total_questions' => $result['total_questions'],
+            'subtest_breakdown' => $result['subtest_breakdown'],
+            'predicted_score' => $result['predicted_score'],
+            'irt_result' => $result['irt_result'],
+            'session' => $result['session'],
         ]);
     }
 

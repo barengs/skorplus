@@ -156,6 +156,7 @@ Route::middleware('auth:api')->group(function () {
         Route::get('cbt/template-excel', [AdminCbtImportController::class, 'downloadTemplate']);
         Route::get('cbt/monitoring-sessions', [AdminCbtController::class, 'monitoringSessions']);
         Route::get('cbt/exams/{exam}/active-sessions', [AdminCbtController::class, 'activeSessions']);
+        Route::post('cbt/sessions/{session}/force-submit', [AdminCbtController::class, 'forceSubmitSession']);
 
         Route::get('landing-hero', [LandingHeroController::class, 'show']);
         Route::put('landing-hero', [LandingHeroController::class, 'update']);

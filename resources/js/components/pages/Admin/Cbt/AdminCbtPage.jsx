@@ -106,6 +106,7 @@ export default function AdminCbtPage() {
   const [globalDate, setGlobalDate] = useState(getTodayDateString());
   const [globalStatus, setGlobalStatus] = useState('all');
   const [globalExamId, setGlobalExamId] = useState('all');
+  const [forcingSessionId, setForcingSessionId] = useState(null);
 
   const fetchExamTypes = async () => {
     try {
@@ -490,6 +491,27 @@ export default function AdminCbtPage() {
     }
   };
 
+  const handleForceSubmitSession = async (session, onRefresh) => {
+    if (
+      !window.confirm(
+        `Yakin ingin menyelesaikan paksa sesi ujian milik "${session.user_name}"? Skor akan dihitung otomatis berdasarkan jawaban terakhir yang tersimpan.`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setForcingSessionId(session.id);
+      const res = await api.post(`/admin/cbt/sessions/${session.id}/force-submit`);
+      toast.success(res.data?.message || 'Sesi ujian berhasil diselesaikan.');
+      onRefresh?.();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Gagal menyelesaikan paksa sesi ujian.');
+    } finally {
+      setForcingSessionId(null);
+    }
+  };
+
   const renderMonitoringContent = ({
     sessions = [],
     loading = false,
@@ -774,10 +796,21 @@ export default function AdminCbtPage() {
                       </>
                     ) : (
                       <>
-                        <span className="inline-flex items-center gap-1.5 font-bold text-[10px] sm:text-xs px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                          Mengerjakan
-                        </span>
+                        <div className="flex flex-col items-end gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 font-bold text-[10px] sm:text-xs px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+                            Mengerjakan
+                          </span>
+                          <button
+                            type="button"
+                            disabled={forcingSessionId === session.id}
+                            onClick={() => handleForceSubmitSession(session, onRefresh)}
+                            className="px-2.5 py-1 rounded-md text-[10px] sm:text-[11px] font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800/60 transition-colors cursor-pointer disabled:opacity-50"
+                            title="Selesaikan & hitung skor sesi siswa ini secara paksa"
+                          >
+                            {forcingSessionId === session.id ? 'Memproses...' : 'Selesaikan Paksa'}
+                          </button>
+                        </div>
                         <div className="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 mt-1">
                           {formatSessionTime(session.started_at)}
                         </div>

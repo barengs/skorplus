@@ -4,6 +4,7 @@ import { logout, setToken } from '../features/auth/authSlice';
 
 const api = axios.create({
   baseURL: '/api',
+  timeout: 30000,
   headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 });
 
@@ -71,11 +72,14 @@ api.interceptors.response.use(
         return api(original);
       } catch (refreshErr) {
         processQueue(refreshErr, null);
-        localStorage.removeItem('skorpluss_token');
-        localStorage.removeItem('lastActivity');
-        store.dispatch(logout());
-        if (window.location.pathname !== '/login') {
-          window.location.assign('/login');
+        // Hanya hapus sesi & redirect ke login jika server merespons 4xx/5xx, bukan saat jaringan putus
+        if (refreshErr.response) {
+          localStorage.removeItem('skorpluss_token');
+          localStorage.removeItem('lastActivity');
+          store.dispatch(logout());
+          if (window.location.pathname !== '/login') {
+            window.location.assign('/login');
+          }
         }
         return Promise.reject(refreshErr);
       } finally {
