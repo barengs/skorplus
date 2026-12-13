@@ -14,11 +14,14 @@ use App\Models\SchoolLearningPackage;
 use App\Models\Stat;
 use App\Models\Testimonial;
 use App\Models\User;
+use App\Models\VisitorLog;
+use Illuminate\Http\Request;
 
 class LandingController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        VisitorLog::recordGuestVisit($request, 'page', 'landing', '/', 'Beranda Landing Page');
         $studentReviews = Review::where('is_published', true)
             ->whereNotNull('comment')
             ->where('comment', '!=', '')
@@ -100,7 +103,7 @@ class LandingController extends Controller
         ]);
     }
 
-    public function programDetail($slug)
+    public function programDetail(Request $request, $slug)
     {
         $cleanSlug = str_replace('program-', '', strtolower($slug));
 
@@ -130,6 +133,7 @@ class LandingController extends Controller
             ->first();
 
         if ($program) {
+            VisitorLog::recordGuestVisit($request, 'page', 'program', '/program/'.$slug, $program->name);
             $program->load(['courses' => $courseEagerLoad]);
             $allPrograms = Program::where('is_active', true)->orderBy('sort_order')->get()->each->setAppends([]);
 
@@ -162,6 +166,7 @@ class LandingController extends Controller
             ->first();
 
         if ($pkg) {
+            VisitorLog::recordGuestVisit($request, 'page', 'program', '/program/'.$slug, $pkg->name);
             $pkg->load(['courses' => $courseEagerLoad]);
 
             $allPackages = LearningPackage::where('is_published', true)->get()->map(function ($p) {

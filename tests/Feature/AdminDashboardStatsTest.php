@@ -6,9 +6,11 @@ use App\Models\CbtSession;
 use App\Models\Course;
 use App\Models\CourseEnrollment;
 use App\Models\Exam;
+use App\Models\LearningPackage;
 use App\Models\Lesson;
 use App\Models\Module;
 use App\Models\Question;
+use App\Models\School;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -25,6 +27,8 @@ class AdminDashboardStatsTest extends TestCase
         Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'siswa', 'guard_name' => 'api']);
         Role::firstOrCreate(['name' => 'siswa', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'tutor', 'guard_name' => 'api']);
+        Role::firstOrCreate(['name' => 'admin_sekolah', 'guard_name' => 'api']);
     }
 
     public function test_admin_dashboard_returns_course_and_cbt_stats(): void
@@ -118,22 +122,118 @@ class AdminDashboardStatsTest extends TestCase
             ->assertJsonPath('cbt_stats.pass_rate', 100);
     }
 
-    public function test_site_access_increments_visitor_counter_and_appears_on_admin_dashboard(): void
+    public function test_landing_and_course_guest_visits_are_tracked_and_registered_users_are_excluded(): void
     {
+        $package = LearningPackage::create([
+            'name' => 'Paket UTBK Visitor Test',
+            'slug' => 'paket-utbk-visitor-test',
+            'price' => 350000,
+            'is_published' => true,
+        ]);
+
+        $course = Course::create([
+            'title' => 'Penalaran Kuantitatif Landing',
+            'slug' => 'penalaran-kuantitatif-landing',
+            'category' => 'TPS',
+            'is_active' => true,
+        ]);
+
+        // Unregistered guest visitor #1 views landing page, program detail, course catalog, and course detail
+        $this->withHeader('User-Agent', 'Mozilla/5.0 VisitorOne')
+            ->getJson('/api/landing')
+            ->assertStatus(200)
+            ->assertJsonMissingPath('visitor_stats');
+
+        $this->withHeader('User-Agent', 'Mozilla/5.0 VisitorOne')
+            ->getJson("/api/programs/{$package->slug}")
+            ->assertStatus(200);
+
+        $this->withHeader('User-Agent', 'Mozilla/5.0 VisitorOne')
+            ->getJson('/api/elearning/catalog')
+            ->assertStatus(200);
+
+        $this->withHeader('User-Agent', 'Mozilla/5.0 VisitorOne')
+            ->getJson("/api/elearning/courses/{$course->slug}")
+            ->assertStatus(200);
+
+        // Unregistered guest visitor #2 views the same course detail
+        $this->withHeader('User-Agent', 'Mozilla/5.0 VisitorTwo')
+            ->getJson("/api/elearning/courses/{$course->slug}")
+            ->assertStatus(200);
+
+        // Registered student accessing landing & courses must NOT be counted as guest visitor
+        $student = User::factory()->create(['name' => 'Registered Siswa']);
+        $student->assignRole('siswa');
+
+        $this->actingAs($student, 'api')
+            ->getJson('/api/landing')
+            ->assertStatus(200);
+        $this->actingAs($student, 'api')
+            ->getJson("/api/programs/{$package->slug}")
+            ->assertStatus(200);
+        $this->actingAs($student, 'api')
+            ->getJson('/api/elearning/catalog')
+            ->assertStatus(200);
+        $this->actingAs($student, 'api')
+            ->getJson("/api/elearning/courses/{$course->slug}")
+            ->assertStatus(200);
+
+        // Admin dashboard shows only the 5 unregistered guest visits (3 page views, 2 course views, 2 unique visitors)
         $admin = User::factory()->create(['name' => 'Admin Visitor', 'email' => 'admin.visitor@skorpluss.com']);
         $admin->assignRole('admin');
 
-        $this->get('/')->assertStatus(200);
-        $this->get('/kursus')->assertStatus(200);
-        $this->get('/assets/nonexistent.webp');
-
-        $token = auth('api')->login($admin);
-
-        $response = $this->withHeader('Authorization', "Bearer {$token}")
+        $response = $this->actingAs($admin, 'api')
             ->getJson('/api/dashboard');
 
         $response->assertStatus(200)
             ->assertJsonPath('dashboard_type', 'admin')
-            ->assertJsonPath('admin_stats.total_visitors', 2);
+            ->assertJsonPath('admin_stats.total_visitors', 5)
+            ->assertJsonPath('visitor_stats.total_visits', 5)
+            ->assertJsonPath('visitor_stats.unique_visitors', 2)
+            ->assertJsonPath('visitor_stats.page_views', 3)
+            ->assertJsonPath('visitor_stats.course_views', 2)
+            ->assertJsonPath('visitor_stats.today_visits', 5)
+            ->assertJsonPath('visitor_stats.top_viewed_courses.0.course_id', $course->id)
+            ->assertJsonPath('visitor_stats.top_viewed_courses.0.title', 'Penalaran Kuantitatif Landing')
+            ->assertJsonPath('visitor_stats.top_viewed_courses.0.views_count', 2)
+            ->assertJsonPath('visitor_stats.top_viewed_courses.0.unique_visitors', 2);
+    }
+
+    public function test_visitor_stats_are_only_exposed_on_admin_dashboard(): void
+    {
+        $this->getJson('/api/landing')->assertStatus(200);
+
+        $student = User::factory()->create();
+        $student->assignRole('siswa');
+        $this->actingAs($student, 'api')
+            ->getJson('/api/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('dashboard_type', 'student')
+            ->assertJsonMissingPath('visitor_stats');
+
+        $tutor = User::factory()->create();
+        $tutor->assignRole('tutor');
+        $this->actingAs($tutor, 'api')
+            ->getJson('/api/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('dashboard_type', 'tutor')
+            ->assertJsonMissingPath('visitor_stats');
+
+        $school = School::create(['name' => 'SMAN Visitor Check', 'npsn' => '88881111']);
+        $schoolAdmin = User::factory()->create(['school_id' => $school->id]);
+        $schoolAdmin->assignRole('admin_sekolah');
+        $this->actingAs($schoolAdmin, 'api')
+            ->getJson('/api/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('dashboard_type', 'admin_sekolah')
+            ->assertJsonMissingPath('visitor_stats');
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $this->actingAs($admin, 'api')
+            ->getJson('/api/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('dashboard_type', 'admin')
+            ->assertJsonPath('visitor_stats.total_visits', 1);
     }
 }
