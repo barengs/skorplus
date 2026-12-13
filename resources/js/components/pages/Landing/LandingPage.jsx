@@ -319,8 +319,10 @@ export default function LandingPage() {
   }, [data?.programs]);
 
   useEffect(() => {
+    const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+
     Promise.all([
-      axios.get('/api/landing'),
+      axios.get('/api/landing', { headers: authHeaders }),
       axios.get('/api/settings'),
       axios.get('/api/learning-packages')
     ])

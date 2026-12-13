@@ -187,6 +187,7 @@ export default function DashboardPage() {
   const stats = data?.stats;
   const elearningStats = data?.elearning_stats;
   const adminStats = data?.admin_stats;
+  const visitorStats = data?.visitor_stats;
   const courseStats = data?.course_stats;
   const cbtStats = data?.cbt_stats;
   const tutorStats = data?.tutor_stats;
@@ -1117,6 +1118,172 @@ export default function DashboardPage() {
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* SECTION: STATISTIK PENGUNJUNG LANDING PAGE (NON-TERDAFTAR) */}
+              <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-bold text-slate-800 dark:text-slate-200 text-lg flex items-center gap-2">
+                      <span className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center text-sm">
+                        <FontAwesomeIcon icon={['fas', 'eye']} />
+                      </span>
+                      Statistik Pengunjung Landing Page (Non-Terdaftar)
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Pemantauan pengguna tamu (di luar akun terdaftar) yang mengunjungi halaman dan melihat kursus melalui landing page
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60 w-fit">
+                    Hari ini: {loading ? '—' : `${visitorStats?.today_visits ?? 0} kunjungan (${visitorStats?.today_unique_visitors ?? 0} unik)`}
+                  </span>
+                </div>
+
+                {/* Visitor Mini KPI Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Total Kunjungan</div>
+                      <div className="text-2xl font-black text-orange-600 dark:text-orange-400">
+                        {loading ? '—' : (visitorStats?.total_visits ?? 0)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Akses pengunjung tamu</div>
+                    </div>
+                    <FontAwesomeIcon icon={['fas', 'eye']} className="text-3xl text-orange-500/80 shrink-0" />
+                  </div>
+
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Pengunjung Unik</div>
+                      <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
+                        {loading ? '—' : (visitorStats?.unique_visitors ?? 0)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Berdasarkan perangkat &amp; IP</div>
+                    </div>
+                    <FontAwesomeIcon icon={['fas', 'user-secret']} className="text-3xl text-blue-500/80 shrink-0" />
+                  </div>
+
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Melihat Halaman</div>
+                      <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                        {loading ? '—' : (visitorStats?.page_views ?? 0)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Landing, program &amp; katalog</div>
+                    </div>
+                    <FontAwesomeIcon icon={['fas', 'globe']} className="text-3xl text-emerald-500/80 shrink-0" />
+                  </div>
+
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-500 text-xs mb-1">Melihat Kursus</div>
+                      <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
+                        {loading ? '—' : (visitorStats?.course_views ?? 0)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Detail kursus dari landing</div>
+                    </div>
+                    <FontAwesomeIcon icon={['fas', 'book-open']} className="text-3xl text-purple-500/80 shrink-0" />
+                  </div>
+                </div>
+
+                {/* Visitor Details Grid: Top Viewed Courses & Recent Guest Visits */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* Top Viewed Courses by Guest Visitors */}
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs">
+                    <div className="flex items-center justify-between mb-4">
+                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm flex items-center gap-2">
+                        <FontAwesomeIcon icon={['fas', 'arrow-trend-up']} className="text-orange-500" />
+                        Kursus Paling Banyak Dilihat Pengunjung
+                      </h4>
+                      <span className="text-xs text-slate-400 font-medium">Pengguna non-terdaftar</span>
+                    </div>
+
+                    {visitorStats?.top_viewed_courses?.length > 0 ? (
+                      <div className="space-y-3">
+                        {visitorStats.top_viewed_courses.map((item, idx) => (
+                          <div
+                            key={`${item.course_id}-${idx}`}
+                            className="flex items-center justify-between p-3 rounded-lg bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800"
+                          >
+                            <div className="flex items-center gap-3 min-w-0 pr-2">
+                              <div className="w-7 h-7 rounded-md bg-orange-500/15 text-orange-600 dark:text-orange-400 font-bold text-xs flex items-center justify-center shrink-0">
+                                #{idx + 1}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 truncate">
+                                  {item.title}
+                                </p>
+                                <p className="text-[11px] text-slate-500 truncate">{item.path}</p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 border border-orange-200 dark:border-orange-800/50">
+                                <FontAwesomeIcon icon={['fas', 'eye']} className="text-[10px]" />
+                                {item.views_count}x
+                              </span>
+                              <div className="text-[10px] text-slate-400 mt-1">
+                                {item.unique_visitors} pengunjung unik
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 text-slate-400 text-xs">
+                        Belum ada pengunjung tamu yang melihat detail kursus
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Recent Guest Visits */}
+                  <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs">
+                    <div className="flex items-center justify-between mb-4">
+                      <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm flex items-center gap-2">
+                        <FontAwesomeIcon icon={['fas', 'clock-rotate-left']} className="text-blue-500" />
+                        Aktivitas Pengunjung Terkini
+                      </h4>
+                      <span className="text-xs text-slate-400 font-medium">Landing Page</span>
+                    </div>
+
+                    {visitorStats?.recent_visits?.length > 0 ? (
+                      <div className="space-y-2.5">
+                        {visitorStats.recent_visits.map((visit) => (
+                          <div
+                            key={visit.id}
+                            className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                                {visit.title || visit.path}
+                              </p>
+                              <p className="text-[11px] text-slate-500 truncate">{visit.path}</p>
+                            </div>
+                            <div className="text-right shrink-0 flex items-center gap-2">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  visit.visit_type === 'course'
+                                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'
+                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                }`}
+                              >
+                                {visit.visit_type === 'course' ? 'Kursus' : 'Halaman'}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {visit.created_at
+                                  ? new Date(visit.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+                                  : ''}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 text-slate-400 text-xs">
+                        Belum ada aktivitas pengunjung dari landing page
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             </>
           )}

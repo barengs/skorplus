@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\LessonProgress;
+use App\Models\VisitorLog;
 use Illuminate\Http\Request;
 
 class ElearningController extends Controller
@@ -50,6 +51,7 @@ class ElearningController extends Controller
 
     public function catalog(Request $request)
     {
+        VisitorLog::recordGuestVisit($request, 'page', 'course_catalog', '/kursus', 'Katalog Kursus');
         $user = auth('api')->user();
 
         $query = Course::with(['instructor', 'program'])
@@ -83,7 +85,7 @@ class ElearningController extends Controller
         ]);
     }
 
-    public function courseDetail($slug)
+    public function courseDetail(Request $request, $slug)
     {
         $user = auth('api')->user();
 
@@ -98,6 +100,8 @@ class ElearningController extends Controller
                 $lq->orderBy('sort_order');
             },
         ])->where('slug', $slug)->firstOrFail();
+
+        VisitorLog::recordGuestVisit($request, 'course', 'course_detail', '/kursus/'.$course->slug, $course->title, $course->id);
 
         $course->is_enrolled = $user
             ? $course->enrollments()->where('user_id', $user->id)->exists()

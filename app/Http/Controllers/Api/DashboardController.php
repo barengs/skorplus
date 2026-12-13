@@ -17,9 +17,9 @@ use App\Models\Program;
 use App\Models\Question;
 use App\Models\School;
 use App\Models\SchoolLearningPackage;
-use App\Models\Setting;
 use App\Models\TopCampus;
 use App\Models\User;
+use App\Models\VisitorLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -286,6 +286,7 @@ class DashboardController extends Controller
         $totalCbtSessions = CbtSession::count();
         $completedSessionsCount = CbtSession::where('status', 'submitted')->count();
         $ongoingSessionsCount = CbtSession::where('status', 'ongoing')->count();
+        $visitorStats = VisitorLog::getAdminSummary();
 
         $adminStats = [
             'total_users' => User::count(),
@@ -293,7 +294,7 @@ class DashboardController extends Controller
             'total_courses' => $totalCourses,
             'total_exams' => $totalExams,
             'total_cbt_sessions' => $totalCbtSessions,
-            'total_visitors' => Setting::getTotalVisitors(),
+            'total_visitors' => $visitorStats['total_visits'],
             'completed_cbt_sessions' => $completedSessionsCount,
             'ongoing_cbt_sessions' => $ongoingSessionsCount,
             'recent_users' => User::latest()->take(5)->get(['id', 'name', 'email', 'created_at']),
@@ -391,6 +392,7 @@ class DashboardController extends Controller
                 'roles' => $user->getRoleNames(),
             ],
             'admin_stats' => $adminStats,
+            'visitor_stats' => $visitorStats,
             'course_stats' => $courseStats,
             'cbt_stats' => $cbtStats,
         ]);
