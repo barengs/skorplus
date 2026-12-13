@@ -15,14 +15,15 @@ export default function CoursesPage() {
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [brokenThumbs, setBrokenThumbs] = useState({});
 
   const carouselRef = useRef(null);
   const navigate = useNavigate();
-  const { user, token } = useSelector((s) => s.auth);
+  const { token } = useSelector((s) => s.auth);
 
   useEffect(() => {
     fetchCatalog();
-  }, []);
+  }, [token]);
 
   const fetchCatalog = async () => {
     try {
@@ -50,17 +51,29 @@ export default function CoursesPage() {
     }
   };
 
+  const stripHtml = (html) => (
+    html ? html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim() : ''
+  );
+
   // Filtered courses for categorized bottom section
   const filteredCategoryCourses = useMemo(() => {
+    const normalizedCategory = selectedCategory.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
+
     return courses.filter((c) => {
       const matchCategory =
-        selectedCategory === 'Semua' || c.category?.toLowerCase() === selectedCategory.toLowerCase();
+        normalizedCategory === 'semua' ||
+        (c.category || '').trim().toLowerCase() === normalizedCategory;
+      const plainDesc = stripHtml(c.description).toLowerCase();
+      const packageNamesText = Array.isArray(c.package_names) ? c.package_names.join(' ').toLowerCase() : '';
       const matchSearch =
-        !searchQuery ||
-        c.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.display_instructor?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.category?.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        (c.title || '').toLowerCase().includes(q) ||
+        plainDesc.includes(q) ||
+        (c.display_instructor || '').toLowerCase().includes(q) ||
+        (c.display_program || '').toLowerCase().includes(q) ||
+        packageNamesText.includes(q) ||
+        (c.category || '').toLowerCase().includes(q);
       return matchCategory && matchSearch;
     });
   }, [courses, selectedCategory, searchQuery]);
@@ -102,6 +115,119 @@ export default function CoursesPage() {
       return 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800/40';
     }
     return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+  };
+
+  const renderCourseCard = (course, keyPrefix, showBestseller = false) => {
+    const plainDescription = stripHtml(course.description);
+    const hasThumb = Boolean(course.thumbnail) && !brokenThumbs[course.id];
+
+    return (
+      <div
+        key={`${keyPrefix}-${course.id}`}
+        onClick={() => handleOpenDetail(course)}
+        className={`${
+          keyPrefix === 'pop' ? 'w-72 sm:w-80 shrink-0 snap-start ' : ''
+        }bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 transition-all cursor-pointer group`}
+      >
+        <div>
+          {/* Course Thumbnail */}
+          <div className="relative aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 mb-3.5 border border-slate-100 dark:border-slate-800">
+            {hasThumb ? (
+              <img
+                src={course.thumbnail}
+                alt={course.title}
+                onError={() => setBrokenThumbs((prev) => ({ ...prev, [course.id]: true }))}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                loading="lazy"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-blue-600/15 via-indigo-500/10 to-violet-600/20 flex flex-col items-center justify-center p-4 text-center">
+                <span className="text-3xl mb-1">📘</span>
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300 line-clamp-1">
+                  {course.category || 'Kursus Belajar'}
+                </span>
+              </div>
+            )}
+            {course.has_certificate && (
+              <span className="absolute top-2.5 right-2.5 bg-slate-900/80 backdrop-blur text-white text-[10px] font-semibold px-2 py-0.5 rounded-md">
+                Sertifikat
+              </span>
+            )}
+          </div>
+
+          {/* Category */}
+          {course.category && (
+            <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/40 mb-2">
+              {course.category}
+            </span>
+          )}
+
+          {/* Title */}
+          <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+            {course.title}
+          </h3>
+
+          {/* Short Description */}
+          {plainDescription && (
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
+              {plainDescription}
+            </p>
+          )}
+
+          {/* Instructor */}
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 truncate font-medium">
+            {course.display_instructor}
+          </p>
+
+          {/* Module & Lesson Stats */}
+          <div className="flex items-center gap-2 mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>{course.modules_count ?? 0} Modul</span>
+            <span>•</span>
+            <span>{course.lessons_count ?? 0} Materi</span>
+          </div>
+
+          {/* Ratings & Reviews */}
+          <div className="flex flex-wrap items-center gap-2 mt-2.5">
+            {showBestseller && course.is_bestseller && (
+              <span className="bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200 font-bold text-[11px] px-2 py-0.5 rounded">
+                Terlaris
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/50 px-2 py-0.5 rounded">
+              <span>★</span>
+              <span>{formatRating(course.rating)}</span>
+            </span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800 px-2 py-0.5 rounded">
+              {formatReviews(course.total_reviews)} ulasan
+            </span>
+          </div>
+        </div>
+
+        {/* Card Footer: Program/Package Info & Action Button */}
+        <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">
+              Akses Paket
+            </span>
+            <span
+              title={course.display_program}
+              className={`text-xs font-bold px-2 py-0.5 rounded border inline-block max-w-full truncate mt-0.5 ${getProgramBadgeStyle(
+                course.display_program
+              )}`}
+            >
+              {course.display_program}
+            </span>
+          </div>
+
+          <button
+            onClick={(e) => handleCourseAction(e, course)}
+            className="border border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40 text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors shrink-0 cursor-pointer"
+          >
+            {course.is_enrolled ? 'Mulai Belajar' : 'Lihat Detail'}
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -198,74 +324,7 @@ export default function CoursesPage() {
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {popularCourses.length > 0 ? (
-                  popularCourses.map((course) => (
-                    <div
-                      key={`pop-${course.id}`}
-                      onClick={() => handleOpenDetail(course)}
-                      className="w-72 sm:w-80 shrink-0 snap-start bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all cursor-pointer group"
-                    >
-                      <div>
-                        {/* Course Thumbnail */}
-                        <div className="relative aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 mb-3.5">
-                          <img
-                            src={course.thumbnail || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'}
-                            alt={course.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            loading="lazy"
-                          />
-                          {course.has_certificate && (
-                            <span className="absolute top-2.5 right-2.5 bg-slate-900/80 backdrop-blur text-white text-[10px] font-semibold px-2 py-0.5 rounded-md">
-                              Sertifikat
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Title */}
-                        <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                          {course.title}
-                        </h3>
-
-                        {/* Instructor */}
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
-                          {course.display_instructor}
-                        </p>
-
-                        {/* Ratings & Reviews */}
-                        <div className="flex items-center gap-2 mt-2.5">
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/50 px-2 py-0.5 rounded">
-                            <span>★</span>
-                            <span>{formatRating(course.rating)}</span>
-                          </span>
-                          <span className="text-xs text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800 px-2 py-0.5 rounded">
-                            {formatReviews(course.total_reviews)} peringkat
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Card Footer: Program Info & Action Button */}
-                      <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
-                        <div className="flex flex-col">
-                          <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
-                            Akses Program
-                          </span>
-                          <span
-                            className={`text-xs font-bold px-2 py-0.5 rounded border inline-block mt-0.5 ${getProgramBadgeStyle(
-                              course.display_program
-                            )}`}
-                          >
-                            {course.display_program}
-                          </span>
-                        </div>
-
-                        <button
-                          onClick={(e) => handleCourseAction(e, course)}
-                          className="border border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40 text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors shrink-0"
-                        >
-                          {course.is_enrolled ? 'Mulai Belajar' : 'Pilih Kursus'}
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                  popularCourses.map((course) => renderCourseCard(course, 'pop', false))
                 ) : (
                   <p className="text-sm text-slate-500 py-6">Belum ada kursus populer saat ini.</p>
                 )}
@@ -275,7 +334,21 @@ export default function CoursesPage() {
             {/* ══════════════════════════════════════════════════════════════
                 SECTION 2: SEMUA KURSUS DENGAN KATEGORI (BOTTOM SECTION)
                 ══════════════════════════════════════════════════════════════ */}
-            <section className="pt-6">
+            <section className="pt-6 border-t border-slate-200 dark:border-slate-800/80">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div>
+                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+                    <span>Semua Kursus &amp; Materi</span>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/60">
+                      {filteredCategoryCourses.length} Kursus
+                    </span>
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    Pilih kategori mata pelajaran atau cari materi yang Anda butuhkan.
+                  </p>
+                </div>
+              </div>
+
               {/* Category Tabs Bar */}
               <div className="border-b border-slate-200 dark:border-slate-800 mb-8">
                 <div
@@ -308,79 +381,7 @@ export default function CoursesPage() {
               {filteredCategoryCourses.length > 0 ? (
                 <div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {filteredCategoryCourses.map((course) => (
-                      <div
-                        key={`cat-${course.id}`}
-                        onClick={() => handleOpenDetail(course)}
-                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all cursor-pointer group"
-                      >
-                        <div>
-                          {/* Course Thumbnail */}
-                          <div className="relative aspect-video rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 mb-3.5">
-                            <img
-                              src={course.thumbnail || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=600&auto=format&fit=crop&q=80'}
-                              alt={course.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                              loading="lazy"
-                            />
-                            {course.has_certificate && (
-                              <span className="absolute top-2.5 right-2.5 bg-slate-900/80 backdrop-blur text-white text-[10px] font-semibold px-2 py-0.5 rounded-md">
-                                Sertifikat
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Title */}
-                          <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                            {course.title}
-                          </h3>
-
-                          {/* Instructor */}
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
-                            {course.display_instructor}
-                          </p>
-
-                          {/* Badges: Terlaris + Rating + Reviews */}
-                          <div className="flex flex-wrap items-center gap-2 mt-2.5">
-                            {course.is_bestseller && (
-                              <span className="bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200 font-bold text-[11px] px-2 py-0.5 rounded">
-                                Terlaris
-                              </span>
-                            )}
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/50 px-2 py-0.5 rounded">
-                              <span>★</span>
-                              <span>{formatRating(course.rating)}</span>
-                            </span>
-                            <span className="text-xs text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800 px-2 py-0.5 rounded">
-                              {formatReviews(course.total_reviews)} peringkat
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Card Footer: Program Info & Action Button */}
-                        <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
-                          <div className="flex flex-col">
-                            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
-                              Akses Program
-                            </span>
-                            <span
-                              className={`text-xs font-bold px-2 py-0.5 rounded border inline-block mt-0.5 ${getProgramBadgeStyle(
-                                course.display_program
-                              )}`}
-                            >
-                              {course.display_program}
-                            </span>
-                          </div>
-
-                          <button
-                            onClick={(e) => handleCourseAction(e, course)}
-                            className="border border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40 text-xs font-semibold py-1.5 px-3 rounded-lg transition-colors shrink-0"
-                          >
-                            {course.is_enrolled ? 'Mulai Belajar' : 'Pilih Kursus'}
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                    {filteredCategoryCourses.map((course) => renderCourseCard(course, 'cat', true))}
                   </div>
 
                   {/* "Tampilkan semua kursus [Kategori] ->" Bottom Link */}
