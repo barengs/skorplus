@@ -17,10 +17,49 @@ export default function AdminElearningPage() {
   const navigate = useNavigate();
   const { courses, loading } = useSelector((state) => state.adminElearning);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
-  
+  const [togglingId, setTogglingId] = useState(null);
+  const [publishingAll, setPublishingAll] = useState(false);
+
+  const draftCourses = courses.filter((course) => !course.is_active);
+  const publishedCount = courses.length - draftCourses.length;
+
   useEffect(() => {
     dispatch(fetchAdminCourses());
   }, [dispatch]);
+
+  const handleTogglePublish = async (course) => {
+    try {
+      setTogglingId(course.id);
+      await dispatch(updateAdminCourse({ id: course.id, data: { is_active: !course.is_active } })).unwrap();
+      toast.success(
+        course.is_active
+          ? 'Materi diubah menjadi Draft (disembunyikan dari landing page).'
+          : 'Materi berhasil dipublikasikan ke halaman kursus!'
+      );
+    } catch (err) {
+      toast.error('Gagal memperbarui status publikasi materi');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const handlePublishAllDrafts = async () => {
+    if (draftCourses.length === 0) return;
+
+    try {
+      setPublishingAll(true);
+      await Promise.all(
+        draftCourses.map((course) =>
+          dispatch(updateAdminCourse({ id: course.id, data: { is_active: true } })).unwrap()
+        )
+      );
+      toast.success(`${draftCourses.length} materi Draft berhasil dipublikasikan ke halaman kursus!`);
+    } catch (err) {
+      toast.error('Sebagian materi gagal dipublikasikan');
+    } finally {
+      setPublishingAll(false);
+    }
+  };
 
   const handleDelete = async (id) => {
     if (confirm('Yakin ingin menghapus pelajaran ini?')) {
@@ -73,6 +112,27 @@ export default function AdminElearningPage() {
           }}
         />
 
+        {!loading && draftCourses.length > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70">
+            <div className="flex items-start sm:items-center gap-3 text-sm text-amber-900 dark:text-amber-200">
+              <FontAwesomeIcon icon={['fas', 'circle-exclamation']} className="text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-0 shrink-0" />
+              <span>
+                Ada <strong>{draftCourses.length}</strong> dari <strong>{courses.length}</strong> materi berstatus{' '}
+                <strong>Draft</strong> ({publishedCount} dipublikasikan). Materi Draft tidak ditampilkan pada halaman kursus landing page.
+              </span>
+            </div>
+            <Button
+              size="sm"
+              onClick={handlePublishAllDrafts}
+              loading={publishingAll}
+              disabled={publishingAll}
+              className="shrink-0 bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              Publikasikan Semua Draft
+            </Button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {loading ? (
             <div className="col-span-full flex justify-center p-12">
@@ -92,6 +152,15 @@ export default function AdminElearningPage() {
                         <FontAwesomeIcon icon={['fas', 'image']} />
                       </div>
                     )}
+                    <span
+                      className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow-xs ${
+                        course.is_active
+                          ? 'bg-emerald-600/90 text-white'
+                          : 'bg-amber-500/95 text-white'
+                      }`}
+                    >
+                      {course.is_active ? 'Dipublikasikan' : 'Draft'}
+                    </span>
                   </div>
 
                   {/* Content */}
@@ -122,6 +191,23 @@ export default function AdminElearningPage() {
                     </Button>
                   </Link>
                   <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePublish(course)}
+                      disabled={togglingId === course.id || publishingAll}
+                      className={`p-2 rounded transition-colors disabled:opacity-50 ${
+                        course.is_active
+                          ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/30'
+                          : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30'
+                      }`}
+                      title={
+                        course.is_active
+                          ? 'Jadikan Draft (Sembunyikan dari Landing Page)'
+                          : 'Publikasikan ke Landing Page'
+                      }
+                    >
+                      <FontAwesomeIcon icon={['fas', course.is_active ? 'eye-slash' : 'eye']} />
+                    </button>
                     <button 
                       onClick={() => navigate(`/admin/elearning/courses/${course.id}/edit`)} 
                       className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition-colors" 

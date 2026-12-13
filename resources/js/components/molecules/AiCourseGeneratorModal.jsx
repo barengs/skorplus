@@ -36,7 +36,7 @@ export default function AiCourseGeneratorModal({ isOpen, onClose, onSaved }) {
   });
   const [draft, setDraft] = useState(null);
   const [sourceName, setSourceName] = useState('');
-  const [isActive, setIsActive] = useState(false);
+  const [isActive, setIsActive] = useState(true);
   const [syncToCbt, setSyncToCbt] = useState(true);
   const [cbtTargetMode, setCbtTargetMode] = useState('new'); // 'new' | 'existing'
   const [cbtExamId, setCbtExamId] = useState('');

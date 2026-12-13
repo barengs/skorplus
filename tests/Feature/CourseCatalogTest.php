@@ -7,6 +7,7 @@ use App\Models\LearningPackage;
 use App\Models\Lesson;
 use App\Models\Module;
 use App\Models\Program;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -260,5 +261,65 @@ class CourseCatalogTest extends TestCase
             ->assertJsonPath('courses.0.modules_count', 1)
             ->assertJsonPath('courses.0.lessons_count', 2)
             ->assertJsonMissingPath('courses.0.program.learning_path');
+    }
+
+    public function test_catalog_excludes_draft_courses_until_published_via_admin_update(): void
+    {
+        Course::create([
+            'title' => 'Penalaran Umum (PU) SMA',
+            'slug' => 'penalaran-umum-pu-sma',
+            'category' => 'TPS UTBK-SNBT',
+            'is_popular' => true,
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        Course::create([
+            'title' => 'Penalaran Matematika Mandiri',
+            'slug' => 'penalaran-matematika-mandiri',
+            'category' => 'Matematika',
+            'is_popular' => false,
+            'is_active' => true,
+            'sort_order' => 2,
+        ]);
+
+        $draftCourse = Course::create([
+            'title' => 'A2 - Pengetahuan dan Penalaran Umum (PPU) SMA',
+            'slug' => 'a2-ppu-sma',
+            'category' => 'TPS UTBK-SNBT',
+            'is_popular' => false,
+            'is_active' => false,
+            'sort_order' => 3,
+        ]);
+
+        // Public catalog initially returns only the 2 active courses
+        $catalogBefore = $this->getJson('/api/elearning/catalog');
+        $catalogBefore->assertStatus(200);
+        $this->assertCount(2, $catalogBefore->json('courses'));
+
+        // Admin index sees all 3 courses, including draft
+        $admin = User::factory()->create();
+        $this->actingAs($admin, 'api');
+
+        $adminCourses = $this->getJson('/api/admin/elearning/courses');
+        $adminCourses->assertStatus(200);
+        $this->assertCount(3, $adminCourses->json());
+        $draftFromAdmin = collect($adminCourses->json())->firstWhere('id', $draftCourse->id);
+        $this->assertFalse($draftFromAdmin['is_active']);
+
+        // Partial update publishes the draft course while keeping slug intact
+        $updateResponse = $this->putJson("/api/admin/elearning/courses/{$draftCourse->id}", [
+            'is_active' => true,
+        ]);
+        $updateResponse->assertStatus(200)
+            ->assertJsonPath('is_active', true)
+            ->assertJsonPath('slug', 'a2-ppu-sma');
+
+        // Public catalog now returns all 3 courses including the published course
+        $catalogAfter = $this->getJson('/api/elearning/catalog');
+        $catalogAfter->assertStatus(200);
+        $this->assertCount(3, $catalogAfter->json('courses'));
+        $titlesAfter = collect($catalogAfter->json('courses'))->pluck('title')->all();
+        $this->assertContains('A2 - Pengetahuan dan Penalaran Umum (PPU) SMA', $titlesAfter);
     }
 }
