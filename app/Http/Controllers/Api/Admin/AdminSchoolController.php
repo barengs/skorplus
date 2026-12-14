@@ -385,21 +385,47 @@ class AdminSchoolController extends Controller
 
             Excel::import($import, $request->file('file'));
 
-            if ($import->getErrors()) {
-                AuditLog::record('IMPORT_STUDENTS', "Admin mengimpor siswa ke sekolah {$school->name} (berhasil: {$import->getImportedCount()}, gagal: ".count($import->getErrors()).').', 'school', $school, ['errors' => $import->getErrors()]);
+            $imported = $import->getImportedCount();
+            $skipped = $import->getSkippedCount();
+            $skippedDetails = $import->getSkippedDetails();
+            $errors = $import->getErrors();
+
+            if (! empty($errors)) {
+                AuditLog::record(
+                    'IMPORT_STUDENTS',
+                    "Admin mengimpor siswa ke sekolah {$school->name} (berhasil: {$imported}, dilewati: {$skipped}, gagal: ".count($errors).').',
+                    'school',
+                    $school,
+                    ['errors' => $errors, 'skipped_details' => $skippedDetails]
+                );
 
                 return response()->json([
-                    'message' => 'Import selesai dengan beberapa kesalahan',
-                    'imported' => $import->getImportedCount(),
-                    'errors' => $import->getErrors(),
+                    'message' => "Import selesai: {$imported} berhasil, {$skipped} dilewati, ".count($errors).' gagal.',
+                    'imported' => $imported,
+                    'skipped' => $skipped,
+                    'skipped_details' => $skippedDetails,
+                    'errors' => $errors,
                 ], 207);
             }
 
-            AuditLog::record('IMPORT_STUDENTS', "Admin berhasil mengimpor {$import->getImportedCount()} siswa ke sekolah {$school->name}.", 'school', $school, ['imported_count' => $import->getImportedCount()]);
+            $message = $skipped > 0
+                ? "Import selesai: {$imported} siswa berhasil diimpor, {$skipped} dilewati karena sudah terdaftar/duplikat."
+                : "Berhasil mengimpor {$imported} siswa.";
+
+            AuditLog::record(
+                'IMPORT_STUDENTS',
+                "Admin mengimpor siswa ke sekolah {$school->name} (berhasil: {$imported}, dilewati: {$skipped}).",
+                'school',
+                $school,
+                ['imported_count' => $imported, 'skipped_count' => $skipped]
+            );
 
             return response()->json([
-                'message' => "Berhasil mengimpor {$import->getImportedCount()} siswa.",
-                'imported' => $import->getImportedCount(),
+                'message' => $message,
+                'imported' => $imported,
+                'skipped' => $skipped,
+                'skipped_details' => $skippedDetails,
+                'errors' => [],
             ]);
         } catch (\Throwable $e) {
             return response()->json(['message' => 'Gagal mengimpor data: '.$e->getMessage()], 500);

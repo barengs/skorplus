@@ -15,6 +15,10 @@ class SchoolStudentsImport implements ToCollection, WithHeadingRow
 {
     protected int $importedCount = 0;
 
+    protected int $skippedCount = 0;
+
+    protected array $skippedDetails = [];
+
     protected array $errors = [];
 
     protected array $importedStudents = [];
@@ -54,37 +58,44 @@ class SchoolStudentsImport implements ToCollection, WithHeadingRow
 
             // Check duplicate in file
             if (in_array($email, $existingEmails, true)) {
-                $this->errors[] = "Baris {$lineNumber}: Email '{$email}' duplikat di dalam file.";
+                $this->skippedCount++;
+                $this->skippedDetails[] = "Baris {$lineNumber}: Email '{$email}' duplikat di dalam file — dilewati.";
 
                 continue;
             }
 
-            // Check duplicate in database
-            if (User::where('email', $email)->exists()) {
-                $this->errors[] = "Baris {$lineNumber}: Email '{$email}' sudah terdaftar di sistem.";
+            // Check duplicate in database (case-insensitive)
+            if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+                $this->skippedCount++;
+                $this->skippedDetails[] = "Baris {$lineNumber}: Siswa dengan email '{$email}' sudah terdaftar — dilewati.";
 
                 continue;
             }
 
             $rawNisn = $row['nisn'] ?? null;
-            $nisn = ! empty($rawNisn) ? trim((string) $rawNisn) : null;
+            $trimmedNisn = $rawNisn !== null ? trim((string) $rawNisn) : '';
+            $nisn = ($trimmedNisn !== '' && ! in_array(strtolower($trimmedNisn), ['-', '0', 'null', 'n/a'], true))
+                ? $trimmedNisn
+                : null;
 
-            if ($nisn) {
+            if ($nisn !== null) {
                 if (in_array($nisn, $existingNisns, true)) {
-                    $this->errors[] = "Baris {$lineNumber}: NISN '{$nisn}' duplikat di dalam file.";
+                    $this->skippedCount++;
+                    $this->skippedDetails[] = "Baris {$lineNumber}: NISN '{$nisn}' duplikat di dalam file — dilewati (kosongkan atau isi '-' jika belum ada NISN unik).";
 
                     continue;
                 }
 
                 if (User::where('nisn', $nisn)->exists()) {
-                    $this->errors[] = "Baris {$lineNumber}: NISN '{$nisn}' sudah terdaftar pada siswa lain.";
+                    $this->skippedCount++;
+                    $this->skippedDetails[] = "Baris {$lineNumber}: Siswa dengan NISN '{$nisn}' sudah terdaftar — dilewati.";
 
                     continue;
                 }
             }
 
             $existingEmails[] = $email;
-            if ($nisn) {
+            if ($nisn !== null) {
                 $existingNisns[] = $nisn;
             }
 
@@ -111,7 +122,10 @@ class SchoolStudentsImport implements ToCollection, WithHeadingRow
 
             // Birth Year
             $rawBirthYear = $row['tahun_lahir'] ?? null;
-            $birthYear = is_numeric($rawBirthYear) ? (int) $rawBirthYear : null;
+            $parsedBirthYear = is_numeric($rawBirthYear) ? (int) $rawBirthYear : null;
+            $birthYear = ($parsedBirthYear !== null && $parsedBirthYear >= 1940 && $parsedBirthYear <= (int) date('Y'))
+                ? $parsedBirthYear
+                : null;
 
             // Address
             $address = ! empty($row['alamat']) ? trim((string) $row['alamat']) : null;
@@ -159,6 +173,19 @@ class SchoolStudentsImport implements ToCollection, WithHeadingRow
     public function getImportedCount(): int
     {
         return $this->importedCount;
+    }
+
+    public function getSkippedCount(): int
+    {
+        return $this->skippedCount;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function getSkippedDetails(): array
+    {
+        return $this->skippedDetails;
     }
 
     public function getErrors(): array

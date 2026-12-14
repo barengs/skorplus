@@ -390,17 +390,31 @@ class StudentController extends Controller
 
             Excel::import($import, $request->file('file'));
 
-            if ($import->getErrors()) {
+            $imported = $import->getImportedCount();
+            $skipped = $import->getSkippedCount();
+            $skippedDetails = $import->getSkippedDetails();
+            $errors = $import->getErrors();
+
+            if (! empty($errors)) {
                 return response()->json([
-                    'message' => 'Import selesai dengan beberapa kesalahan',
-                    'imported' => $import->getImportedCount(),
-                    'errors' => $import->getErrors(),
+                    'message' => "Import selesai: {$imported} berhasil, {$skipped} dilewati, ".count($errors).' gagal.',
+                    'imported' => $imported,
+                    'skipped' => $skipped,
+                    'skipped_details' => $skippedDetails,
+                    'errors' => $errors,
                 ], 207);
             }
 
+            $message = $skipped > 0
+                ? "Import selesai: {$imported} siswa berhasil diimpor, {$skipped} dilewati karena sudah terdaftar/duplikat."
+                : "Berhasil mengimpor {$imported} siswa.";
+
             return response()->json([
-                'message' => "Berhasil mengimpor {$import->getImportedCount()} siswa.",
-                'imported' => $import->getImportedCount(),
+                'message' => $message,
+                'imported' => $imported,
+                'skipped' => $skipped,
+                'skipped_details' => $skippedDetails,
+                'errors' => [],
             ]);
         } catch (\Throwable $e) {
             return response()->json(['message' => 'Gagal mengimpor data: '.$e->getMessage()], 500);

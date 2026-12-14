@@ -235,12 +235,47 @@ export default function SchoolAdminStudentsPage() {
       const response = await api.post('/school-admin/students/import', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      
-      toast.success(response.data.message || 'Siswa berhasil diimpor!');
-      if (response.data.imported) {
-        toast.info(`${response.data.imported} siswa berhasil diimpor`);
+
+      const {
+        message,
+        imported = 0,
+        skipped = 0,
+        skipped_details: skippedDetails = [],
+        errors: rowErrors = [],
+      } = response.data || {};
+
+      if (imported > 0) {
+        toast.success(message || `${imported} siswa berhasil diimpor!`);
+      } else if (skipped > 0 && rowErrors.length === 0) {
+        toast.info(message || `${skipped} data siswa dilewati karena sudah terdaftar.`);
       }
-      
+
+      if (skipped > 0 && skippedDetails.length > 0) {
+        toast.warning(
+          <div>
+            <strong>{skipped} baris dilewati (duplikat / sudah terdaftar):</strong>
+            <ul className="list-disc pl-4 mt-1 text-xs">
+              {skippedDetails.slice(0, 3).map((item, idx) => <li key={idx}>{item}</li>)}
+              {skippedDetails.length > 3 && <li>...dan {skippedDetails.length - 3} lainnya</li>}
+            </ul>
+          </div>,
+          { autoClose: 7000 }
+        );
+      }
+
+      if (rowErrors.length > 0) {
+        toast.error(
+          <div>
+            <strong>{rowErrors.length} baris gagal diimpor:</strong>
+            <ul className="list-disc pl-4 mt-1 text-xs">
+              {rowErrors.slice(0, 3).map((item, idx) => <li key={idx}>{item}</li>)}
+              {rowErrors.length > 3 && <li>...dan {rowErrors.length - 3} lainnya</li>}
+            </ul>
+          </div>,
+          { autoClose: 8000 }
+        );
+      }
+
       setImportModalOpen(false);
       setImportFile(null);
       if (importFileInputRef.current) {
@@ -786,6 +821,10 @@ export default function SchoolAdminStudentsPage() {
                 <FontAwesomeIcon icon={['fas', 'download']} className="mr-1.5" />
                 Unduh Template
               </Button>
+            </div>
+
+            <div className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+              <strong>Catatan:</strong> Kolom <strong>NISN</strong> bersifat unik per siswa (kosongkan atau isi <code>-</code> jika belum memiliki NISN unik). Data siswa yang email atau NISN-nya sudah terdaftar akan otomatis dilewati.
             </div>
 
             <form onSubmit={handleImport} className="space-y-4">
