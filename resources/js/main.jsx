@@ -49,3 +49,9 @@ rootElement._reactRoot.render(
     </Provider>
   </React.StrictMode>
 );
+
+if (!import.meta.env.DEV && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
