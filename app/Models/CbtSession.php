@@ -37,6 +37,10 @@ class CbtSession extends Model
         'predicted_score',
     ];
 
+    protected $appends = [
+        'max_score',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -65,6 +69,35 @@ class CbtSession extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(CbtAnswer::class);
+    }
+
+    public function getMaxScoreAttribute(): int
+    {
+        if (is_array($this->question_order) && ! empty($this->question_order)) {
+            $sum = 0;
+            foreach ($this->question_order as $question) {
+                $sum += max(1, (int) ($question['points'] ?? 1));
+            }
+
+            return $sum;
+        }
+
+        if (is_array($this->subtest_scores) && ! empty($this->subtest_scores)) {
+            $sum = 0;
+            foreach ($this->subtest_scores as $subtest) {
+                $sum += (int) ($subtest['max_points'] ?? 0);
+            }
+
+            if ($sum > 0) {
+                return $sum;
+            }
+        }
+
+        if ($this->relationLoaded('exam') && $this->exam && $this->exam->relationLoaded('questions')) {
+            return (int) $this->exam->questions->sum(fn ($q) => max(1, (int) ($q->points ?? 1)));
+        }
+
+        return 0;
     }
 
     /**
@@ -314,6 +347,7 @@ class CbtSession extends Model
             ->keyBy('question_number');
 
         $totalScore = 0;
+        $maxPoints = 0;
         $correctCount = 0;
         $subtestBreakdown = [];
 
@@ -321,27 +355,33 @@ class CbtSession extends Model
             $questionNumber = $index + 1;
             $userAnswer = $answers->get($questionNumber);
             $subtestName = $questionData['subtest'] ?? ($questionData['subject'] ?? 'Umum');
+            $points = max(1, (int) ($questionData['points'] ?? 1));
+            $maxPoints += $points;
 
             if (! isset($subtestBreakdown[$subtestName])) {
                 $subtestBreakdown[$subtestName] = [
                     'subtest' => $subtestName,
                     'total' => 0,
                     'correct' => 0,
+                    'earned_points' => 0,
+                    'max_points' => 0,
                     'icon' => $questionData['exam_type']['icon'] ?? '📝',
                 ];
             }
             $subtestBreakdown[$subtestName]['total']++;
+            $subtestBreakdown[$subtestName]['max_points'] += $points;
 
             $isCorrect = self::isAnswerCorrect($userAnswer, $questionData);
 
             if ($isCorrect) {
                 $correctCount++;
-                $totalScore += $questionData['points'] ?? 1;
+                $totalScore += $points;
                 $subtestBreakdown[$subtestName]['correct']++;
+                $subtestBreakdown[$subtestName]['earned_points'] += $points;
             }
         }
 
-        $normalizedScore = $totalQuestions > 0 ? (int) round(($correctCount / $totalQuestions) * 100) : 0;
+        $normalizedScore = $maxPoints > 0 ? (int) round(($totalScore / $maxPoints) * 100) : 0;
 
         /** @var ItemResponseTheoryService $irtService */
         $irtService = app(ItemResponseTheoryService::class);
@@ -400,6 +440,8 @@ class CbtSession extends Model
         return [
             'already_submitted' => false,
             'score' => $normalizedScore,
+            'total_score' => $totalScore,
+            'max_score' => $maxPoints,
             'correct_count' => $correctCount,
             'total_questions' => $totalQuestions,
             'subtest_breakdown' => array_values($subtestBreakdown),
@@ -484,6 +526,8 @@ class CbtSession extends Model
         return [
             'already_submitted' => true,
             'score' => $locked->score,
+            'total_score' => (int) ($locked->total_score ?? 0),
+            'max_score' => $locked->max_score,
             'correct_count' => $correctCount,
             'total_questions' => $totalQuestions,
             'subtest_breakdown' => $subtestBreakdown,

@@ -18,12 +18,12 @@ class ItemResponseTheoryService
     protected float $utbkStdDev = 115.0;
 
     /**
-     * Hitung probabilitas jawaban benar berdasarkan model Rasch (1PL)
-     * P(u=1 | theta, b) = 1 / (1 + exp(-(theta - b)))
+     * Hitung probabilitas jawaban benar berdasarkan model IRT (1PL/2PL)
+     * P(u=1 | theta, a, b) = 1 / (1 + exp(-a * (theta - b)))
      */
-    public function raschProbability(float $theta, float $b): float
+    public function raschProbability(float $theta, float $b, float $a = 1.0): float
     {
-        $exponent = -($theta - $b);
+        $exponent = -($a * ($theta - $b));
         // Batasi rentang eksponen untuk stabilitas numerik
         $exponent = max(-30.0, min(30.0, $exponent));
 
@@ -31,10 +31,10 @@ class ItemResponseTheoryService
     }
 
     /**
-     * Estimasi kemampuan laten siswa (Theta) menggunakan Maximum Likelihood Estimation (MLE)
-     * dengan metode iterasi Newton-Raphson.
+     * Estimasi kemampuan laten siswa (Theta) menggunakan Bayesian Maximum A Posteriori (MAP)
+     * dengan prior Standard Normal N(0, 1) dan iterasi Newton-Raphson.
      *
-     * @param  array<int, array{is_correct: bool, difficulty: float}>  $itemsResponses
+     * @param  array<int, array{is_correct: bool, difficulty: float, discrimination?: float}>  $itemsResponses
      * @return array{theta: float, sem: float, iterations: int}
      */
     public function estimateTheta(array $itemsResponses): array
@@ -51,28 +51,30 @@ class ItemResponseTheoryService
             }
         }
 
-        // Penyesuaian ekstrem untuk all-correct atau all-wrong (Laplace smoothing)
+        // Estimasi awal terklip sebelum iterasi Newton-Raphson MAP
         $adjustedCorrect = max(0.5, min($n - 0.5, (float) $correctCount));
         $initialLogit = log($adjustedCorrect / ($n - $adjustedCorrect));
-        $theta = max(-3.0, min(3.0, $initialLogit));
+        $theta = max(-2.5, min(2.5, $initialLogit));
 
-        $maxIterations = 25;
-        $tolerance = 0.001;
+        $priorPrecision = 1.0; // Standard Normal N(0, 1) => 1 / sigma^2 = 1.0
+        $maxIterations = 30;
+        $tolerance = 0.0005;
         $iterations = 0;
 
         for ($k = 0; $k < $maxIterations; $k++) {
             $iterations++;
-            $firstDerivative = 0.0;
-            $secondDerivative = 0.0;
+            $firstDerivative = -$theta * $priorPrecision;
+            $secondDerivative = $priorPrecision;
 
             foreach ($itemsResponses as $item) {
                 $u = $item['is_correct'] ? 1.0 : 0.0;
-                $b = $item['difficulty'];
-                $p = $this->raschProbability($theta, $b);
+                $b = (float) $item['difficulty'];
+                $a = max(0.25, (float) ($item['discrimination'] ?? 1.0));
+                $p = $this->raschProbability($theta, $b, $a);
                 $q = 1.0 - $p;
 
-                $firstDerivative += ($u - $p);
-                $secondDerivative += ($p * $q); // Fisher Information
+                $firstDerivative += $a * ($u - $p);
+                $secondDerivative += ($a * $a) * ($p * $q); // Fisher Information + prior precision
             }
 
             if ($secondDerivative < 1e-6) {
@@ -84,19 +86,20 @@ class ItemResponseTheoryService
             $delta = max(-1.0, min(1.0, $delta));
             $theta += $delta;
 
-            // Batasi rentang kemampuan logit normal [-3.5, 3.5]
-            $theta = max(-3.5, min(3.5, $theta));
+            // Batasi rentang kemampuan logit normal [-4.0, 4.0]
+            $theta = max(-4.0, min(4.0, $theta));
 
             if (abs($delta) < $tolerance) {
                 break;
             }
         }
 
-        // Standard Error of Measurement (SEM) = 1 / sqrt(Total Information)
-        $totalInfo = 0.0;
+        // Standard Error of Measurement (SEM) posterior = 1 / sqrt(Prior Precision + Fisher Information)
+        $totalInfo = $priorPrecision;
         foreach ($itemsResponses as $item) {
-            $p = $this->raschProbability($theta, $item['difficulty']);
-            $totalInfo += ($p * (1.0 - $p));
+            $a = max(0.25, (float) ($item['discrimination'] ?? 1.0));
+            $p = $this->raschProbability($theta, (float) $item['difficulty'], $a);
+            $totalInfo += ($a * $a) * ($p * (1.0 - $p));
         }
         $sem = $totalInfo > 0 ? round(1.0 / sqrt($totalInfo), 3) : 1.0;
 
@@ -152,6 +155,52 @@ class ItemResponseTheoryService
     }
 
     /**
+     * Normalisasi tingkat kesulitan soal (b) relatif terhadap rentang poin pada paket ujian
+     * ke rentang logit Rasch terpusat-nol [-1.25, +1.25] agar bobot besar (mis. 8 & 15) tidak meledak.
+     *
+     * @param  array<string, mixed>  $qData
+     */
+    private function resolveDifficulty(array $qData, float $minPoints, float $maxPoints): float
+    {
+        if (isset($qData['difficulty']) && is_numeric($qData['difficulty'])) {
+            return round(max(-2.5, min(2.5, (float) $qData['difficulty'])), 2);
+        }
+
+        $points = max(1.0, (float) ($qData['points'] ?? 1));
+
+        if ($maxPoints > $minPoints) {
+            $ratio = ($points - $minPoints) / ($maxPoints - $minPoints);
+
+            return round(-1.25 + ($ratio * 2.5), 2);
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * Normalisasi daya beda / bobot butir soal (a) agar soal berbobot lebih besar
+     * memberikan kontribusi lebih tinggi dalam estimasi kemampuan (2PL MAP).
+     *
+     * @param  array<string, mixed>  $qData
+     */
+    private function resolveDiscrimination(array $qData, float $minPoints, float $maxPoints): float
+    {
+        if (isset($qData['discrimination']) && is_numeric($qData['discrimination'])) {
+            return round(max(0.25, min(2.5, (float) $qData['discrimination'])), 2);
+        }
+
+        $points = max(1.0, (float) ($qData['points'] ?? 1));
+
+        if ($maxPoints > $minPoints) {
+            $ratio = ($points - $minPoints) / ($maxPoints - $minPoints);
+
+            return round(0.80 + ($ratio * 0.55), 2);
+        }
+
+        return 1.0;
+    }
+
+    /**
      * Evaluasi sesi CBT lengkap dengan pemodelan IRT (Rasch Model)
      *
      * @param  array<int, array>  $questions
@@ -171,18 +220,17 @@ class ItemResponseTheoryService
         $itemsResponses = [];
         $subtestGroups = [];
 
+        $allPoints = array_map(static fn (array $q): float => max(1.0, (float) ($q['points'] ?? 1)), $questions);
+        $minPoints = ! empty($allPoints) ? min($allPoints) : 1.0;
+        $maxPoints = ! empty($allPoints) ? max($allPoints) : 1.0;
+
         foreach ($questions as $index => $qData) {
             $questionNumber = $index + 1;
             $userAnswer = $answers->get($questionNumber);
             $subtest = $qData['subtest'] ?? ($qData['subject'] ?? 'Umum');
 
-            // Estimasi tingkat kesulitan soal (b)
-            // Jika ada bobot points/difficulty, pakai; default 0.0 (tingkat kesulitan sedang)
-            $difficulty = isset($qData['difficulty']) ? (float) $qData['difficulty'] : 0.0;
-            if (isset($qData['points']) && $qData['points'] > 1) {
-                // Skala points 1-5 dipetakan ke logit [-1.0, 1.5]
-                $difficulty = round(($qData['points'] - 2) * 0.75, 2);
-            }
+            $difficulty = $this->resolveDifficulty($qData, $minPoints, $maxPoints);
+            $discrimination = $this->resolveDiscrimination($qData, $minPoints, $maxPoints);
 
             // Tentukan apakah jawaban siswa benar
             $isCorrect = false;
@@ -210,6 +258,7 @@ class ItemResponseTheoryService
                 'question_number' => $questionNumber,
                 'subtest' => $subtest,
                 'difficulty' => $difficulty,
+                'discrimination' => $discrimination,
                 'is_correct' => $isCorrect,
             ];
 

@@ -661,6 +661,8 @@ class CbtController extends Controller
             'message' => $alreadySubmitted ? 'Ujian sudah diselesaikan sebelumnya.' : 'Ujian berhasil diselesaikan.',
             'already_submitted' => $alreadySubmitted,
             'score' => $result['score'],
+            'total_score' => $result['total_score'],
+            'max_score' => $result['max_score'],
             'correct_count' => $result['correct_count'],
             'total_questions' => $result['total_questions'],
             'subtest_breakdown' => $result['subtest_breakdown'],
