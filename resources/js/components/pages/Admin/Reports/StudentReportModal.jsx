@@ -81,7 +81,6 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
     exam_history = [],
     learning_progress = [],
     bkt_analytics = {},
-    irt_analytics = {},
   } = report;
 
   // Render detail pengerjaan ujian CBT
@@ -123,8 +122,12 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
                    <div className="text-[10px] uppercase font-bold text-slate-500">Kosong</div>
                 </div>
                 <div className="p-4 rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-900/20 text-center">
-                   <div className="text-2xl font-black text-blue-600 dark:text-blue-400">{session.score}</div>
-                   <div className="text-[10px] uppercase font-bold text-blue-700/70 dark:text-blue-500">Skor Akhir</div>
+                   <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
+                     {session.max_score > 0 ? `${session.total_score ?? 0} / ${session.max_score}` : session.score}
+                   </div>
+                   <div className="text-[10px] uppercase font-bold text-blue-700/70 dark:text-blue-500">
+                     {session.max_score > 0 ? `Skor Ujian (${session.score ?? 0}%)` : 'Skor Akhir'}
+                   </div>
                 </div>
              </div>
 
@@ -241,9 +244,9 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
                     <div className="text-[11px] font-medium text-slate-500">Rata-rata CBT</div>
                  </div>
                  <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-3.5 shadow-xs flex flex-col justify-center">
-                    <FontAwesomeIcon icon={['fas', 'brain']} className="text-xl text-indigo-600 dark:text-indigo-400 mb-1.5" />
-                    <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{summary.predicted_utbk_score || irt_analytics?.avg_utbk_score || '-'}</div>
-                    <div className="text-[11px] font-medium text-slate-500">Prediksi UTBK (IRT)</div>
+                    <FontAwesomeIcon icon={['fas', 'trophy']} className="text-xl text-indigo-600 dark:text-indigo-400 mb-1.5" />
+                    <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{summary.highest_cbt_score ?? '-'}</div>
+                    <div className="text-[11px] font-medium text-slate-500">Skor Tertinggi CBT</div>
                  </div>
                  <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-3.5 shadow-xs flex flex-col justify-center">
                     <FontAwesomeIcon icon={['fas', 'graduation-cap']} className="text-xl text-emerald-600 dark:text-emerald-400 mb-1.5" />
@@ -268,79 +271,21 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
               </div>
            </div>
 
-           {/* Section ML: Analisis Machine Learning (BKT & IRT) */}
+           {/* Section BKT: Tingkat Penguasaan Materi (Mastery Index) */}
            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
                  <div>
                     <h3 className="font-black text-lg text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                       <span className="text-indigo-600 dark:text-indigo-400">🤖</span> Statistik Machine Learning: Tingkat Penguasaan & Kemampuan Siswa
+                       <span className="text-emerald-600 dark:text-emerald-400">🧠</span> Tingkat Penguasaan Materi (BKT)
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                       Kombinasi model probabilistik <strong>Bayesian Knowledge Tracing (BKT)</strong> untuk materi belajar dan <strong>Item Response Theory (IRT Rasch Model)</strong> untuk simulasi CBT UTBK.
+                       Evaluasi penguasaan topik dan kompetensi materi pembelajaran siswa berdasarkan hasil latihan.
                     </p>
                  </div>
-                 {irt_analytics?.ability_tier?.label && (
-                    <Badge color={irt_analytics.ability_tier.badge || 'blue'} className="text-xs px-3 py-1 font-bold">
-                       {irt_analytics.ability_tier.label}
-                    </Badge>
-                 )}
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                 {/* Card 1: IRT Rasch Model (Kemampuan Laten & Prediksi UTBK) */}
-                 <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm">
-                    <div className="flex items-center justify-between mb-4">
-                       <div>
-                          <div className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Metode 2: Item Response Theory (IRT)</div>
-                          <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm mt-0.5">Kemampuan Laten (Theta &theta;) & Prediksi UTBK</h4>
-                       </div>
-                       <span className="text-2xl">🎯</span>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-3 mb-4 p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800 text-center">
-                       <div>
-                          <div className="text-xl font-black text-indigo-600 dark:text-indigo-400">
-                             {summary.predicted_utbk_score || irt_analytics?.avg_utbk_score || 500}
-                          </div>
-                          <div className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">Skor UTBK (IRT)</div>
-                       </div>
-                       <div>
-                          <div className="text-xl font-black text-slate-800 dark:text-slate-200">
-                             {irt_analytics?.avg_theta !== undefined ? (irt_analytics.avg_theta > 0 ? `+${irt_analytics.avg_theta}` : irt_analytics.avg_theta) : '0.0'}
-                          </div>
-                          <div className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">Kemampuan (&theta;)</div>
-                       </div>
-                       <div>
-                          <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">
-                             {irt_analytics?.highest_utbk_score || summary.predicted_utbk_score || '-'}
-                          </div>
-                          <div className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">Skor Tertinggi</div>
-                       </div>
-                    </div>
-
-                    {/* Strengths & Weaknesses Subtest IRT */}
-                    <div className="space-y-3">
-                       {irt_analytics?.subtest_radar && irt_analytics.subtest_radar.length > 0 ? (
-                          <div className="space-y-2">
-                             <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">Estimasi Skor IRT per Subtes:</div>
-                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {irt_analytics.subtest_radar.map((st, i) => (
-                                   <div key={i} className="p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex items-center justify-between text-xs">
-                                      <span className="font-medium text-slate-700 dark:text-slate-300 truncate">{st.subtest}</span>
-                                      <span className={`font-black ml-2 ${st.predicted_score >= 600 ? 'text-emerald-600 dark:text-emerald-400' : (st.predicted_score >= 500 ? 'text-blue-600 dark:text-blue-400' : 'text-amber-600 dark:text-amber-400')}`}>
-                                         {st.predicted_score} pts
-                                      </span>
-                                   </div>
-                                ))}
-                             </div>
-                          </div>
-                       ) : (
-                          <p className="text-xs text-slate-500 italic">Belum ada data IRT dari sesi tryout CBT.</p>
-                       )}
-                    </div>
-                 </div>
-
-                 {/* Card 2: BKT Model (Penguasaan Topik & Materi) */}
+              <div className="grid grid-cols-1 gap-6">
+                 {/* Card: BKT Model (Penguasaan Topik & Materi) */}
                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm">
                     <div className="flex items-center justify-between mb-4">
                        <div>
@@ -458,8 +403,8 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
                           <tr className="border-b-2 border-slate-100 dark:border-slate-800">
                              <th className="py-3 px-2 font-bold text-slate-600 dark:text-slate-300">Tanggal</th>
                              <th className="py-3 px-2 font-bold text-slate-600 dark:text-slate-300">Paket Ujian / Tryout</th>
-                             <th className="py-3 px-2 font-bold text-slate-600 dark:text-slate-300 text-center">Skor (0-100)</th>
-                             <th className="py-3 px-2 font-bold text-indigo-600 dark:text-indigo-400 text-center">Prediksi UTBK (IRT)</th>
+                             <th className="py-3 px-2 font-bold text-slate-600 dark:text-slate-300 text-center">Skor Ujian</th>
+                             <th className="py-3 px-2 font-bold text-slate-600 dark:text-slate-300 text-center">Akurasi (%)</th>
                              <th className="py-3 px-2 font-bold text-slate-600 dark:text-slate-300 text-center">Status</th>
                              <th className="py-3 px-2 font-bold text-slate-600 dark:text-slate-300 text-right no-print">Aksi</th>
                           </tr>
@@ -469,9 +414,11 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
                              <tr key={ex.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                                 <td className="py-3 px-2 text-slate-500 text-xs">{new Date(ex.submitted_at).toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'})}</td>
                                 <td className="py-3 px-2 font-bold text-slate-800 dark:text-slate-200">{ex.title}</td>
-                                <td className="py-3 px-2 text-center font-black text-slate-900 dark:text-slate-100">{ex.score}</td>
-                                <td className="py-3 px-2 text-center font-black text-indigo-600 dark:text-indigo-400">
-                                   {ex.predicted_score ? `${ex.predicted_score} pts` : '-'}
+                                <td className="py-3 px-2 text-center font-black text-slate-900 dark:text-slate-100">
+                                   {ex.max_score > 0 ? `${ex.total_score ?? 0} / ${ex.max_score}` : (ex.score ?? '-')}
+                                </td>
+                                <td className="py-3 px-2 text-center font-bold text-blue-600 dark:text-blue-400">
+                                   {ex.score !== null && ex.score !== undefined ? `${ex.score}%` : '-'}
                                 </td>
                                 <td className="py-3 px-2 text-center">
                                    <Badge color={ex.is_pass ? 'emerald' : 'rose'}>{ex.is_pass ? 'Lulus' : 'Remedial'}</Badge>

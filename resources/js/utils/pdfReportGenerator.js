@@ -443,7 +443,7 @@ export const printStudentReportPDF = (report) => {
                 <td class="text-center">${idx + 1}</td>
                 <td class="font-bold">${ex.title}</td>
                 <td>${ex.submitted_at ? new Date(ex.submitted_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}</td>
-                <td class="text-center font-bold" style="font-size: 10pt; color: #1e3a8a;">${ex.score ?? '-'}</td>
+                <td class="text-center font-bold" style="font-size: 10pt; color: #1e3a8a;">${ex.max_score > 0 ? `${ex.total_score ?? 0} / ${ex.max_score} (${ex.score ?? 0}%)` : (ex.score ?? '-')}</td>
                 <td class="text-center">
                   <span class="badge ${ex.is_pass ? 'badge-emerald' : 'badge-rose'}">
                     ${ex.is_pass ? 'Lulus' : 'Remedial'}
@@ -591,8 +591,8 @@ export const printCbtSessionDetailPDF = (sessionDetail) => {
             <div class="kpi-label">Tidak Dijawab</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-num" style="color: #1e3a8a; font-size: 20pt;">${session.score ?? 0}</div>
-            <div class="kpi-label">Skor Akhir (Skala 100)</div>
+            <div class="kpi-num" style="color: #1e3a8a; font-size: 20pt;">${session.max_score > 0 ? `${session.total_score ?? 0} / ${session.max_score}` : (session.score ?? 0)}</div>
+            <div class="kpi-label">${session.max_score > 0 ? `Skor Ujian (${session.score ?? 0}%)` : 'Skor Akhir (Skala 100)'}</div>
           </div>
         </div>
 
