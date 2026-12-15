@@ -39,6 +39,7 @@ export default function AdminSchoolsPage() {
   const [uploadingAdminAvatar, setUploadingAdminAvatar] = useState(false);
   const adminAvatarInputRef = useRef(null);
 
+  const [exportingFormat, setExportingFormat] = useState(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importFile, setImportFile] = useState(null);
   const [importing, setImporting] = useState(false);
@@ -141,6 +142,32 @@ export default function AdminSchoolsPage() {
       toast.error(err?.response?.data?.message || 'Gagal membuat akun admin');
     } finally {
       setSavingAdmin(false);
+    }
+  };
+
+  const handleExportSchools = async (format = 'xlsx') => {
+    try {
+      setExportingFormat(format);
+      const query = new URLSearchParams({ format });
+      if (searchTerm) {
+        query.set('search', searchTerm);
+      }
+      const response = await api.get(`/admin/schools/export?${query.toString()}`, {
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `data-sekolah-${new Date().toISOString().split('T')[0]}.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success(`Data sekolah (${format.toUpperCase()}) berhasil diunduh!`);
+    } catch {
+      toast.error(`Gagal mengekspor data sekolah (${format.toUpperCase()})`);
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -370,7 +397,25 @@ export default function AdminSchoolsPage() {
             <h2 className="text-2xl font-black text-slate-900 dark:text-slate-100">Manajemen Sekolah</h2>
             <p className="text-slate-500 text-sm mt-0.5">{schools.length} sekolah terdaftar</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => handleExportSchools('xlsx')}
+              disabled={exportingFormat !== null}
+              className="text-xs flex items-center gap-1.5"
+            >
+              <FontAwesomeIcon icon={['fas', 'file-excel']} className="text-emerald-600" />
+              <span>{exportingFormat === 'xlsx' ? 'Mengekspor...' : 'Export Excel'}</span>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => handleExportSchools('csv')}
+              disabled={exportingFormat !== null}
+              className="text-xs flex items-center gap-1.5"
+            >
+              <FontAwesomeIcon icon={['fas', 'file-csv']} className="text-blue-600" />
+              <span>{exportingFormat === 'csv' ? 'Mengekspor...' : 'Export CSV'}</span>
+            </Button>
             <Button
               variant="outline"
               onClick={() => setImportModalOpen(true)}
