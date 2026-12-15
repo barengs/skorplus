@@ -936,6 +936,9 @@ export default function CbtPage() {
                     🤖 Item Response Theory (Rasch Model)
                   </span>
                   <h3 className="text-lg font-black mt-1">Estimasi Skor Prediksi UTBK SNBT</h3>
+                  <p className="text-xs text-white/80 mt-0.5">
+                    Menggunakan skala standar nasional UTBK (200–1000, rata-rata 500) berdasarkan kemampuan laten (θ), terpisah dari total bobot poin paket soal.
+                  </p>
                 </div>
                 {irtResult?.ability_tier?.label && (
                   <span className="text-xs bg-white text-indigo-900 font-black px-3 py-1 rounded-full shadow-xs">
@@ -947,7 +950,7 @@ export default function CbtPage() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-center">
                 <div className="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
                   <div className="text-3xl font-black">{predictedUtbk}</div>
-                  <div className="text-[11px] opacity-80 mt-0.5 font-medium">Prediksi Skor UTBK</div>
+                  <div className="text-[11px] opacity-80 mt-0.5 font-medium">Prediksi Skor UTBK (Skala 200–1000)</div>
                 </div>
                 <div className="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10">
                   <div className="text-3xl font-black">
