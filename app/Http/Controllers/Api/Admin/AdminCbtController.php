@@ -14,6 +14,7 @@ class AdminCbtController extends Controller
     {
         $exams = Exam::with(['examType', 'questions.examType'])
             ->withCount('questions')
+            ->withSum('questions as total_points', 'points')
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(function ($exam) {
@@ -23,6 +24,7 @@ class AdminCbtController extends Controller
                     ->unique()
                     ->values();
                 $exam->subtests_list = $subtests;
+                $exam->total_points = (int) ($exam->total_points ?? 0);
 
                 return $exam;
             });
@@ -61,6 +63,7 @@ class AdminCbtController extends Controller
         $exam = Exam::create($validated);
         $exam->load('examType');
         $exam->total_questions = 0; // default total_questions
+        $exam->total_points = 0;
         $exam->subtests_list = [];
 
         return response()->json($exam, 201);
@@ -68,7 +71,13 @@ class AdminCbtController extends Controller
 
     public function show($id)
     {
-        return response()->json(Exam::with(['examType', 'questions.examType'])->findOrFail($id));
+        $exam = Exam::with(['examType', 'questions.examType'])
+            ->withCount('questions')
+            ->withSum('questions as total_points', 'points')
+            ->findOrFail($id);
+        $exam->total_points = (int) ($exam->total_points ?? 0);
+
+        return response()->json($exam);
     }
 
     public function update(Request $request, $id)
@@ -103,7 +112,11 @@ class AdminCbtController extends Controller
 
         $exam->update($validated);
 
-        $exam = Exam::with(['examType'])->withCount('questions')->find($id);
+        $exam = Exam::with(['examType'])
+            ->withCount('questions')
+            ->withSum('questions as total_points', 'points')
+            ->find($id);
+        $exam->total_points = (int) ($exam->total_points ?? 0);
 
         return response()->json($exam);
     }

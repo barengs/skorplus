@@ -153,6 +153,15 @@ export default function AdminCbtPage() {
       cell: (info) => <span className="text-slate-500">{info.getValue() || 0} soal</span>,
     },
     {
+      accessorKey: 'total_points',
+      header: 'Total Skor',
+      cell: (info) => (
+        <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+          {Number(info.getValue() || 0).toLocaleString('id-ID')} poin
+        </span>
+      ),
+    },
+    {
       header: 'Jadwal Penyelenggaraan',
       cell: ({ row }) => {
         const exam = row.original;
