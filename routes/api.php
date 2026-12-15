@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\Admin\AdminCourseModuleController;
 use App\Http\Controllers\Api\Admin\AdminElearningController;
 use App\Http\Controllers\Api\Admin\AdminExamQuestionController;
 use App\Http\Controllers\Api\Admin\AdminExamTypeController;
+use App\Http\Controllers\Api\Admin\AdminLiveChatController;
 use App\Http\Controllers\Api\Admin\AdminModuleLessonController;
 use App\Http\Controllers\Api\Admin\AdminReportController;
 use App\Http\Controllers\Api\Admin\AdminReportDashboardController;
@@ -32,6 +33,7 @@ use App\Http\Controllers\Api\ElearningController;
 use App\Http\Controllers\Api\ForumController;
 use App\Http\Controllers\Api\LandingController;
 use App\Http\Controllers\Api\LearningPackageController;
+use App\Http\Controllers\Api\LiveChatController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SchoolAdmin\SchoolProfileController;
 use App\Http\Controllers\Api\SchoolAdmin\StudentController;
@@ -52,6 +54,13 @@ Route::get('programs/{slug}/reviews', [ReviewController::class, 'programReviews'
 Route::get('schools/public', [AdminSchoolController::class, 'publicList']);
 Route::get('class-levels', [AdminClassLevelController::class, 'publicList']);
 Route::get('top-campuses', [AdminTopCampusController::class, 'publicList']);
+
+// Live Chat (Pengguna login maupun guest)
+Route::prefix('live-chat')->group(function () {
+    Route::get('conversation', [LiveChatController::class, 'conversation']);
+    Route::post('messages', [LiveChatController::class, 'sendMessage']);
+    Route::post('read', [LiveChatController::class, 'markRead']);
+});
 
 // Public auth routes
 Route::prefix('auth')->group(function () {
@@ -210,6 +219,15 @@ Route::middleware('auth:api')->group(function () {
         Route::get('reports/exams', [AdminReportController::class, 'examReports']);
         Route::get('users/{user}/report', [AdminStudentReportController::class, 'show']);
         Route::get('cbt/sessions/{session}/detail', [AdminStudentReportController::class, 'sessionDetail']);
+
+        // Live Chat Admin
+        Route::prefix('live-chat')->group(function () {
+            Route::get('conversations', [AdminLiveChatController::class, 'index']);
+            Route::get('conversations/{conversation}', [AdminLiveChatController::class, 'show']);
+            Route::post('conversations/{conversation}/reply', [AdminLiveChatController::class, 'reply']);
+            Route::patch('conversations/{conversation}/status', [AdminLiveChatController::class, 'updateStatus']);
+            Route::delete('conversations/{conversation}', [AdminLiveChatController::class, 'destroy']);
+        });
     });
 
     // School Admin Routes

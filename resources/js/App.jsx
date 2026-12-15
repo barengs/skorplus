@@ -17,6 +17,8 @@ import AdminLandingPage from './components/pages/Admin/Landing';
 import AdminUsersPage from './components/pages/Admin/Users';
 import AdminClassLevelsPage from './components/pages/Admin/ClassLevels';
 import AdminTopCampusesPage from './components/pages/Admin/TopCampuses';
+import AdminLiveChatPage from './components/pages/Admin/LiveChat';
+import LiveChatWidget from './components/organisms/LiveChatWidget';
 import AdminElearningPage, { AdminElearningCurriculumPage } from './components/pages/Admin/Elearning';
 import AdminCourseFormPage from "./components/pages/Admin/Elearning/AdminCourseFormPage";
 import AdminLessonFormPage from "./components/pages/Admin/Elearning/AdminLessonFormPage";
@@ -104,6 +106,7 @@ export default function App() {
       <Route path="/admin/users" element={<PrivateRoute><AdminUsersPage /></PrivateRoute>} />
       <Route path="/admin/class-levels" element={<PrivateRoute><AdminClassLevelsPage /></PrivateRoute>} />
       <Route path="/admin/top-campuses" element={<PrivateRoute><AdminTopCampusesPage /></PrivateRoute>} />
+      <Route path="/admin/live-chat" element={<PrivateRoute><AdminLiveChatPage /></PrivateRoute>} />
       <Route path="/admin/users/:id" element={<PrivateRoute><AdminUserDetailPage /></PrivateRoute>} />
       <Route path="/admin/elearning" element={<PrivateRoute><AdminElearningPage /></PrivateRoute>} />
       <Route path="/admin/elearning/courses/create" element={<PrivateRoute><AdminCourseFormPage /></PrivateRoute>} />
@@ -133,6 +136,7 @@ export default function App() {
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <LiveChatWidget />
     </SessionManager>
   );
 }
