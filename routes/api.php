@@ -129,6 +129,9 @@ Route::middleware('auth:api')->group(function () {
         Route::get('roles/matrix', [RoleMenuController::class, 'index']);
         Route::post('roles/matrix/toggle', [RoleMenuController::class, 'toggle']);
         Route::apiResource('roles', AdminRoleController::class);
+        Route::get('users/export', [UserController::class, 'export']);
+        Route::get('users/template', [UserController::class, 'downloadTemplate']);
+        Route::post('users/import', [UserController::class, 'import']);
         Route::apiResource('users', UserController::class);
         Route::apiResource('class-levels', AdminClassLevelController::class)->except(['show']);
         Route::post('top-campuses/sync', [AdminTopCampusController::class, 'syncFromSource']);
@@ -167,6 +170,9 @@ Route::middleware('auth:api')->group(function () {
         // Learning Packages
         Route::get('learning-packages/courses', [App\Http\Controllers\Admin\LearningPackageController::class, 'getCourses']);
         Route::get('learning-packages/exams', [App\Http\Controllers\Admin\LearningPackageController::class, 'getExams']);
+        Route::get('learning-packages/export', [App\Http\Controllers\Admin\LearningPackageController::class, 'export']);
+        Route::get('learning-packages/template', [App\Http\Controllers\Admin\LearningPackageController::class, 'downloadTemplate']);
+        Route::post('learning-packages/import', [App\Http\Controllers\Admin\LearningPackageController::class, 'import']);
         Route::apiResource('learning-packages', App\Http\Controllers\Admin\LearningPackageController::class);
 
         // School Management

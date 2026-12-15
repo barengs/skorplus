@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppLayout from '../../../templates/AppLayout';
 import Button from '../../../atoms/Button';
@@ -12,6 +12,11 @@ export default function AdminLearningPackagePage() {
   const navigate = useNavigate();
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [exportingFormat, setExportingFormat] = useState(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const importFileInputRef = useRef(null);
 
   useEffect(() => {
     fetchPackages();
@@ -43,6 +48,128 @@ export default function AdminLearningPackagePage() {
     }
   };
 
+  const handleExport = async (format = 'xlsx') => {
+    try {
+      setExportingFormat(format);
+      const response = await api.get(`/admin/learning-packages/export?format=${format}`, {
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `data-paket-belajar-${new Date().toISOString().split('T')[0]}.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success(`Data paket belajar (${format.toUpperCase()}) berhasil diunduh!`);
+    } catch {
+      toast.error(`Gagal mengekspor paket belajar (${format.toUpperCase()})`);
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
+  const handleDownloadTemplate = async (format = 'xlsx') => {
+    try {
+      const response = await api.get(`/admin/learning-packages/template?format=${format}`, {
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `template-import-paket-belajar.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success(`Template ${format.toUpperCase()} paket belajar berhasil diunduh!`);
+    } catch {
+      toast.error('Gagal mengunduh template paket belajar');
+    }
+  };
+
+  const handleImport = async (e) => {
+    e.preventDefault();
+    if (!importFile) {
+      toast.error('Pilih file Excel atau CSV terlebih dahulu');
+      return;
+    }
+
+    const payload = new FormData();
+    payload.append('file', importFile);
+
+    try {
+      setImporting(true);
+      const response = await api.post('/admin/learning-packages/import', payload, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+
+      const {
+        message,
+        imported = 0,
+        skipped = 0,
+        skipped_details: skippedDetails = [],
+        errors: rowErrors = [],
+      } = response.data || {};
+
+      if (imported > 0) {
+        toast.success(message || `${imported} paket belajar berhasil diimpor!`);
+      } else if (skipped > 0 && rowErrors.length === 0) {
+        toast.info(message || `${skipped} paket belajar dilewati karena sudah terdaftar.`);
+      }
+
+      if (skipped > 0 && skippedDetails.length > 0) {
+        toast.warning(
+          <div>
+            <strong>{skipped} baris dilewati (duplikat / sudah terdaftar):</strong>
+            <ul className="list-disc pl-4 mt-1 text-xs">
+              {skippedDetails.slice(0, 3).map((item, idx) => <li key={idx}>{item}</li>)}
+              {skippedDetails.length > 3 && <li>...dan {skippedDetails.length - 3} lainnya</li>}
+            </ul>
+          </div>,
+          { autoClose: 7000 }
+        );
+      }
+
+      if (rowErrors.length > 0) {
+        toast.error(
+          <div>
+            <strong>{rowErrors.length} baris gagal diimpor:</strong>
+            <ul className="list-disc pl-4 mt-1 text-xs">
+              {rowErrors.slice(0, 3).map((item, idx) => <li key={idx}>{item}</li>)}
+              {rowErrors.length > 3 && <li>...dan {rowErrors.length - 3} lainnya</li>}
+            </ul>
+          </div>,
+          { autoClose: 8000 }
+        );
+      }
+
+      setImportModalOpen(false);
+      setImportFile(null);
+      if (importFileInputRef.current) {
+        importFileInputRef.current.value = '';
+      }
+      fetchPackages();
+    } catch (err) {
+      const errors = err.response?.data?.errors;
+      if (errors) {
+        toast.error(
+          <div>
+            <strong>Validasi gagal:</strong>
+            <ul className="list-disc pl-4 mt-1 text-xs">
+              {Object.values(errors).flat().map((e, i) => <li key={i}>{e}</li>)}
+            </ul>
+          </div>
+        );
+      } else {
+        toast.error(err.response?.data?.message || 'Gagal mengimpor paket belajar');
+      }
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <AppLayout title="Paket Belajar">
       <div className="w-full pb-16 space-y-6">
@@ -62,13 +189,41 @@ export default function AdminLearningPackagePage() {
             </h1>
           </div>
 
-          <Button
-            onClick={() => navigate('/admin/learning-packages/create')}
-            className="!bg-blue-600 hover:!bg-blue-700 text-white font-bold text-xs shadow-sm flex items-center gap-2"
-          >
-            <FontAwesomeIcon icon={['fas', 'plus']} />
-            <span>Tambah Paket Belajar</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => handleExport('xlsx')}
+              disabled={exportingFormat !== null}
+              className="text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5"
+            >
+              <FontAwesomeIcon icon={['fas', 'file-excel']} className="text-emerald-600" />
+              <span>{exportingFormat === 'xlsx' ? 'Mengekspor...' : 'Export Excel'}</span>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => handleExport('csv')}
+              disabled={exportingFormat !== null}
+              className="text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5"
+            >
+              <FontAwesomeIcon icon={['fas', 'file-csv']} className="text-blue-600" />
+              <span>{exportingFormat === 'csv' ? 'Mengekspor...' : 'Export CSV'}</span>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setImportModalOpen(true)}
+              className="text-xs border-emerald-500/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center gap-1.5"
+            >
+              <FontAwesomeIcon icon={['fas', 'file-import']} />
+              <span>Import Excel / CSV</span>
+            </Button>
+            <Button
+              onClick={() => navigate('/admin/learning-packages/create')}
+              className="!bg-blue-600 hover:!bg-blue-700 text-white font-bold text-xs shadow-sm flex items-center gap-2"
+            >
+              <FontAwesomeIcon icon={['fas', 'plus']} />
+              <span>Tambah Paket Belajar</span>
+            </Button>
+          </div>
         </div>
 
         {/* List Content */}
@@ -206,6 +361,85 @@ export default function AdminLearningPackagePage() {
         )}
 
       </div>
+
+      {/* Import Learning Packages Modal */}
+      {importModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <FontAwesomeIcon icon={['fas', 'file-import']} className="text-blue-500" />
+                Import Paket Belajar
+              </h2>
+              <button
+                type="button"
+                onClick={() => { setImportModalOpen(false); setImportFile(null); }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer"
+                aria-label="Tutup modal import"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 mb-4">
+              Unduh template Excel atau CSV di bawah, lengkapi daftar paket belajar, lalu unggah kembali untuk impor massal.
+            </p>
+
+            <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-emerald-800 dark:text-emerald-200">Template Paket Belajar</div>
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400">Tersedia format .xlsx &amp; .csv siap isi</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => handleDownloadTemplate('xlsx')} className="border-emerald-500 text-emerald-600 hover:bg-emerald-500 hover:text-white text-xs">
+                  <FontAwesomeIcon icon={['fas', 'download']} className="mr-1.5" />
+                  Template Excel
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => handleDownloadTemplate('csv')} className="border-blue-500 text-blue-600 hover:bg-blue-500 hover:text-white text-xs">
+                  <FontAwesomeIcon icon={['fas', 'download']} className="mr-1.5" />
+                  Template CSV
+                </Button>
+              </div>
+            </div>
+
+            <div className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+              <strong>Catatan:</strong> Kolom wajib: <code>nama_paket</code> &amp; <code>harga</code>. Kolom opsional: <code>slug</code>, <code>deskripsi</code>, <code>harga_diskon</code>, <code>kuota_cbt</code>, <code>fitur</code> (pisahkan dengan <code>|</code>), <code>status</code> (<code>publish</code>/<code>draft</code>), <code>kursus</code>, <code>ujian_cbt</code>, <code>thumbnail</code>. Paket yang sudah terdaftar otomatis dilewati.
+            </div>
+
+            <form onSubmit={handleImport} className="space-y-4">
+              <div className="p-4 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-blue-500 transition-colors text-center">
+                <input
+                  type="file"
+                  ref={importFileInputRef}
+                  onChange={e => setImportFile(e.target.files?.[0] || null)}
+                  accept=".xlsx,.xls,.csv"
+                  className="hidden"
+                  id="package_import_file_input"
+                />
+                <label htmlFor="package_import_file_input" className="cursor-pointer block">
+                  <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 mx-auto flex items-center justify-center text-xl mb-2">
+                    <FontAwesomeIcon icon={['fas', 'file-excel']} />
+                  </div>
+                  <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    {importFile ? importFile.name : 'Klik untuk memilih file Excel atau CSV'}
+                  </div>
+                  <div className="text-xs text-slate-400 mt-1">
+                    Format yang didukung: .xlsx, .xls, .csv
+                  </div>
+                </label>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <Button type="button" variant="ghost" onClick={() => { setImportModalOpen(false); setImportFile(null); }} className="flex-1">
+                  Batal
+                </Button>
+                <Button type="submit" className="flex-1" disabled={importing || !importFile}>
+                  {importing ? 'Memproses...' : 'Mulai Import'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppLayout>
   );
 }
