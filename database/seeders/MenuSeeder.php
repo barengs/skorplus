@@ -38,6 +38,7 @@ class MenuSeeder extends Seeder
             ['label' => 'Pengaturan', 'path' => '/admin/settings', 'icon' => 'fa-gear', 'section' => 'system', 'sort_order' => 11, 'roles' => array_values(array_filter([$admin->id]))],
             ['label' => 'Buku Panduan', 'path' => '/admin/guide', 'icon' => 'fa-book-bookmark', 'section' => 'system', 'sort_order' => 12, 'roles' => array_values(array_filter([$admin->id, $adminSekolah->id]))],
             ['label' => 'Info Kampus Terbaik', 'path' => '/admin/top-campuses', 'icon' => 'fa-building-columns', 'section' => 'system', 'sort_order' => 13, 'roles' => array_values(array_filter([$admin->id]))],
+            ['label' => 'Live Chat', 'path' => '/admin/live-chat', 'icon' => 'fa-headset', 'section' => 'system', 'sort_order' => 14, 'roles' => array_values(array_filter([$admin->id]))],
         ];
 
         foreach ($menus as $m) {
