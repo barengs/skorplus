@@ -170,6 +170,8 @@ Route::middleware('auth:api')->group(function () {
         Route::apiResource('learning-packages', App\Http\Controllers\Admin\LearningPackageController::class);
 
         // School Management
+        Route::get('schools/template', [AdminSchoolController::class, 'downloadTemplate']);
+        Route::post('schools/import', [AdminSchoolController::class, 'import']);
         Route::apiResource('schools', AdminSchoolController::class);
         Route::post('schools/{school}/admin', [AdminSchoolController::class, 'createAdmin']);
         Route::post('schools/{school}/students', [AdminSchoolController::class, 'createStudent']);

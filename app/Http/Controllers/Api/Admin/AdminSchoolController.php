@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Exports\SchoolsTemplateExport;
 use App\Exports\SchoolStudentsExport;
 use App\Exports\SchoolStudentsTemplateExport;
 use App\Http\Controllers\Controller;
+use App\Imports\SchoolsImport;
 use App\Imports\SchoolStudentsImport;
 use App\Models\AuditLog;
 use App\Models\School;
@@ -166,6 +168,79 @@ class AdminSchoolController extends Controller
         $school->delete();
 
         return response()->json(['message' => 'Sekolah berhasil dihapus']);
+    }
+
+    /**
+     * Download Excel template for importing schools.
+     */
+    public function downloadTemplate(): BinaryFileResponse
+    {
+        return Excel::download(new SchoolsTemplateExport, 'template-import-data-sekolah.xlsx');
+    }
+
+    /**
+     * Import schools from Excel (.xlsx, .xls) or CSV (.csv) file.
+     */
+    public function import(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => 'required|file|extensions:xlsx,xls,csv|max:10240',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        try {
+            $import = new SchoolsImport;
+
+            Excel::import($import, $request->file('file'));
+
+            $imported = $import->getImportedCount();
+            $skipped = $import->getSkippedCount();
+            $skippedDetails = $import->getSkippedDetails();
+            $errors = $import->getErrors();
+
+            if (! empty($errors)) {
+                AuditLog::record(
+                    'IMPORT_SCHOOLS',
+                    "Admin mengimpor data sekolah (berhasil: {$imported}, dilewati: {$skipped}, gagal: ".count($errors).').',
+                    'school',
+                    null,
+                    ['errors' => $errors, 'skipped_details' => $skippedDetails]
+                );
+
+                return response()->json([
+                    'message' => "Import selesai: {$imported} berhasil, {$skipped} dilewati, ".count($errors).' gagal.',
+                    'imported' => $imported,
+                    'skipped' => $skipped,
+                    'skipped_details' => $skippedDetails,
+                    'errors' => $errors,
+                ], 207);
+            }
+
+            $message = $skipped > 0
+                ? "Import selesai: {$imported} sekolah berhasil diimpor, {$skipped} dilewati karena sudah terdaftar/duplikat."
+                : "Berhasil mengimpor {$imported} sekolah.";
+
+            AuditLog::record(
+                'IMPORT_SCHOOLS',
+                "Admin mengimpor data sekolah (berhasil: {$imported}, dilewati: {$skipped}).",
+                'school',
+                null,
+                ['imported_count' => $imported, 'skipped_count' => $skipped]
+            );
+
+            return response()->json([
+                'message' => $message,
+                'imported' => $imported,
+                'skipped' => $skipped,
+                'skipped_details' => $skippedDetails,
+                'errors' => [],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Gagal mengimpor data sekolah: '.$e->getMessage()], 500);
+        }
     }
 
     public function createAdmin(Request $request, School $school): JsonResponse

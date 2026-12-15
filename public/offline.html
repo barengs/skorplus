@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gangguan Koneksi atau Server — SkorPluss Learning Center</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --bg-glow-1: rgba(37, 99, 235, 0.12);
+      --bg-glow-2: rgba(249, 115, 22, 0.12);
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --pill-bg: #fff7ed;
+      --pill-border: #fed7aa;
+      --pill-text: #c2410c;
+      --pill-dot: #f97316;
+      --info-bg: #f1f5f9;
+      --info-border: #e2e8f0;
+      --btn-primary-bg: #2563eb;
+      --btn-primary-hover: #1d4ed8;
+      --btn-secondary-bg: #ffffff;
+      --btn-secondary-border: #cbd5e1;
+      --btn-secondary-text: #334155;
+      --mascot-card: linear-gradient(145deg, #eff6ff 0%, #fff7ed 100%);
+      --brand-blue: #2563eb;
+      --brand-orange: #f97316;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #020617;
+        --bg-glow-1: rgba(37, 99, 235, 0.22);
+        --bg-glow-2: rgba(249, 115, 22, 0.16);
+        --card-bg: #0f172a;
+        --card-border: #1e293b;
+        --text: #f8fafc;
+        --text-muted: #cbd5e1;
+        --text-subtle: #94a3b8;
+        --pill-bg: rgba(249, 115, 22, 0.14);
+        --pill-border: rgba(249, 115, 22, 0.35);
+        --pill-text: #fdba74;
+        --pill-dot: #fb923c;
+        --info-bg: rgba(30, 41, 59, 0.7);
+        --info-border: #334155;
+        --btn-primary-bg: #3b82f6;
+        --btn-primary-hover: #2563eb;
+        --btn-secondary-bg: #1e293b;
+        --btn-secondary-border: #334155;
+        --btn-secondary-text: #e2e8f0;
+        --mascot-card: linear-gradient(145deg, rgba(30, 58, 138, 0.35) 0%, rgba(124, 45, 18, 0.25) 100%);
+        --brand-blue: #60a5fa;
+        --brand-orange: #fb923c;
+      }
+    }
+
+    html.dark {
+      --bg: #020617;
+      --bg-glow-1: rgba(37, 99, 235, 0.22);
+      --bg-glow-2: rgba(249, 115, 22, 0.16);
+      --card-bg: #0f172a;
+      --card-border: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #cbd5e1;
+      --text-subtle: #94a3b8;
+      --pill-bg: rgba(249, 115, 22, 0.14);
+      --pill-border: rgba(249, 115, 22, 0.35);
+      --pill-text: #fdba74;
+      --pill-dot: #fb923c;
+      --info-bg: rgba(30, 41, 59, 0.7);
+      --info-border: #334155;
+      --btn-primary-bg: #3b82f6;
+      --btn-primary-hover: #2563eb;
+      --btn-secondary-bg: #1e293b;
+      --btn-secondary-border: #334155;
+      --btn-secondary-text: #e2e8f0;
+      --mascot-card: linear-gradient(145deg, rgba(30, 58, 138, 0.35) 0%, rgba(124, 45, 18, 0.25) 100%);
+      --brand-blue: #60a5fa;
+      --brand-orange: #fb923c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 18%, var(--bg-glow-1), transparent 42%),
+        radial-gradient(circle at 88% 82%, var(--bg-glow-2), transparent 42%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      line-height: 1.6;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 880px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 20px 50px -15px rgba(15, 23, 42, 0.14);
+    }
+
+    .brand-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .brand-logo-img {
+      width: 42px;
+      height: 42px;
+      object-fit: contain;
+    }
+
+    .brand-logo-fallback {
+      width: 42px;
+      height: 42px;
+      display: none;
+    }
+
+    .brand-wordmark {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .brand-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-title .skor {
+      color: var(--brand-blue);
+    }
+
+    .brand-title .pluss {
+      color: var(--brand-orange);
+    }
+
+    .brand-subtitle {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-subtle);
+      letter-spacing: 0.02em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      color: var(--pill-text);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--pill-dot);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        padding: 36px;
+      }
+      .main-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 36px;
+      }
+    }
+
+    .visual-card {
+      position: relative;
+      background: var(--mascot-card);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .visual-card::before {
+      content: "";
+      position: absolute;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.18), transparent 70%);
+      pointer-events: none;
+    }
+
+    .mascot-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mascot-img {
+      width: 100%;
+      max-width: 220px;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 16px 24px rgba(15, 23, 42, 0.16));
+      user-select: none;
+    }
+
+    .mascot-svg-fallback {
+      display: none;
+      width: 190px;
+      height: 190px;
+    }
+
+    .signal-badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--card-bg);
+      border: 1px solid var(--pill-border);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--pill-dot);
+    }
+
+    .visual-caption {
+      position: relative;
+      margin-top: 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-subtle);
+    }
+
+    .content h1 {
+      font-size: 1.65rem;
+      font-weight: 800;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    @media (min-width: 768px) {
+      .content h1 {
+        font-size: 1.9rem;
+      }
+    }
+
+    .lead-text {
+      font-size: 0.96rem;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+
+    .recovery-note {
+      display: none;
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #047857;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    html.dark .recovery-note {
+      color: #6ee7b7;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .recovery-note {
+        color: #6ee7b7;
+      }
+    }
+
+    .info-box {
+      background: var(--info-bg);
+      border: 1px solid var(--info-border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      margin-bottom: 22px;
+    }
+
+    .info-box-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-subtle);
+      margin-bottom: 10px;
+    }
+
+    .info-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .info-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .info-list li svg {
+      flex-shrink: 0;
+      margin-top: 3px;
+      color: var(--brand-blue);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--btn-primary-bg);
+      color: #ffffff;
+      box-shadow: 0 10px 20px -8px rgba(37, 99, 235, 0.55);
+    }
+
+    .btn-primary:hover {
+      background: var(--btn-primary-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
+    .btn-secondary {
+      background: var(--btn-secondary-bg);
+      border-color: var(--btn-secondary-border);
+      color: var(--btn-secondary-text);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--brand-blue);
+    }
+
+    .footer {
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1px solid var(--card-border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.8rem;
+      color: var(--text-subtle);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .footer a {
+      color: var(--text-muted);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main class="container" role="main">
+    <header class="brand-header">
+      <a href="/" class="brand-link">
+        <img
+          src="/assets/skorpluss_logo.webp"
+          alt="Logo SkorPluss"
+          class="brand-logo-img"
+          onerror="this.style.display='none'; document.getElementById('logo-svg-fallback').style.display='block';"
+        >
+        <svg id="logo-svg-fallback" class="brand-logo-fallback" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <rect width="48" height="48" rx="12" fill="#2563EB"/>
+          <path d="M14 31L22 23L27 28L35 17" stroke="#F97316" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M28 17H35V24" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="brand-wordmark">
+          <span class="brand-title"><span class="skor">Skor</span><span class="pluss">Pluss</span></span>
+          <span class="brand-subtitle">Learning Center</span>
+        </div>
+      </a>
+
+      <div class="status-pill" id="status-pill">
+        <span class="status-dot"></span>
+        <span id="status-pill-text">Kendala Server / Jaringan</span>
+      </div>
+    </header>
+
+    <section class="main-grid">
+      <div class="content">
+        <h1 id="status-heading">Terdapat Kendala pada Server atau Koneksi</h1>
+        <p class="lead-text" id="status-description">
+          Saat ini sistem SkorPluss sedang mengalami gangguan sementara pada server atau koneksi ke server terputus. Mohon tunggu beberapa saat lalu coba muat ulang halaman.
+        </p>
+
+        <div class="recovery-note" id="recovery-note" role="status">
+          Koneksi terdeteksi kembali, mencoba menyambung ulang...
+        </div>
+
+        <div class="info-box">
+          <div class="info-box-title">Langkah yang Dapat Anda Lakukan</div>
+          <ul class="info-list">
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+                <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                <line x1="12" y1="20" x2="12.01" y2="20"></line>
+              </svg>
+              <span>Periksa koneksi Wi-Fi atau paket data seluler di perangkat Anda agar tetap stabil.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>Jika internet Anda lancar, kemungkinan server sedang sibuk atau dalam pemulihan. Tunggu beberapa saat lalu klik <strong>Coba Muat Ulang</strong>.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <span><strong>Untuk peserta CBT:</strong> jawaban ujian Anda aman tersimpan di perangkat ini dan akan tersinkron otomatis saat koneksi pulih.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="reload-btn">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            <span id="reload-btn-text">Coba Muat Ulang</span>
+          </button>
+          <a href="/" class="btn btn-secondary">Ke Beranda</a>
+        </div>
+      </div>
+
+      <div class="visual-card">
+        <div class="mascot-wrap">
+          <img
+            src="/assets/Maskot_SKORPLUSS.webp"
+            alt="Maskot SkorPluss SPARK"
+            class="mascot-img"
+            onerror="this.style.display='none'; document.getElementById('mascot-svg-fallback').style.display='block';"
+          >
+          <svg id="mascot-svg-fallback" class="mascot-svg-fallback" viewBox="0 0 220 220" fill="none" aria-label="Ilustrasi gangguan koneksi server">
+            <rect x="35" y="45" width="150" height="44" rx="12" fill="#1E293B" stroke="#3B82F6" stroke-width="3"/>
+            <circle cx="58" cy="67" r="6" fill="#22C55E"/>
+            <rect x="74" y="62" width="84" height="10" rx="5" fill="#475569"/>
+            <rect x="35" y="102" width="150" height="44" rx="12" fill="#1E293B" stroke="#F97316" stroke-width="3"/>
+            <circle cx="58" cy="124" r="6" fill="#F97316"/>
+            <rect x="74" y="119" width="84" height="10" rx="5" fill="#475569"/>
+            <path d="M84 178C99 164 121 164 136 178" stroke="#3B82F6" stroke-width="6" stroke-linecap="round"/>
+            <path d="M68 162C92 140 128 140 152 162" stroke="#60A5FA" stroke-width="6" stroke-linecap="round"/>
+            <line x1="65" y1="184" x2="155" y2="146" stroke="#EF4444" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+          <div class="signal-badge" title="Koneksi atau Server Terganggu" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="1" y1="1" x2="23" y2="23"></line>
+              <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+              <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+              <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+              <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+              <line x1="12" y1="20" x2="12.01" y2="20"></line>
+            </svg>
+          </div>
+        </div>
+        <p class="visual-caption">SPARK siap membantu begitu koneksi kembali normal</p>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>SkorPluss Learning Center</span>
+      <div class="footer-links">
+        <span>CS WhatsApp: <a href="https://wa.me/6285152222007" target="_blank" rel="noopener noreferrer">085152222007</a></span>
+        <span>Email: <a href="mailto:skorplusscenter@gmail.com">skorplusscenter@gmail.com</a></span>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var pillText = document.getElementById('status-pill-text');
+      var heading = document.getElementById('status-heading');
+      var description = document.getElementById('status-description');
+      var recoveryNote = document.getElementById('recovery-note');
+      var reloadBtn = document.getElementById('reload-btn');
+      var reloadBtnText = document.getElementById('reload-btn-text');
+
+      function updateStatusUI() {
+        if (!navigator.onLine) {
+          pillText.textContent = 'Tidak Ada Koneksi Internet';
+          heading.textContent = 'Koneksi Internet Terputus';
+          description.textContent =
+            'Perangkat Anda sedang offline atau tidak terhubung ke jaringan internet. Pastikan Wi-Fi atau data seluler aktif, lalu coba muat ulang halaman. Jika jaringan normal, bisa jadi sedang ada kendala sementara pada jaringan atau server.';
+        } else {
+          pillText.textContent = 'Kendala Server / Jaringan';
+          heading.textContent = 'Terdapat Kendala pada Server atau Koneksi';
+          description.textContent =
+            'Saat ini server SkorPluss sedang mengalami gangguan sementara atau beban akses tinggi, atau koneksi menuju server terputus. Mohon tunggu beberapa saat lalu coba muat ulang halaman.';
+        }
+      }
+
+      function verifyAndReload() {
+        reloadBtn.disabled = true;
+        reloadBtnText.textContent = 'Menyambung ulang...';
+        window.location.reload();
+      }
+
+      reloadBtn.addEventListener('click', verifyAndReload);
+
+      window.addEventListener('offline', function () {
+        recoveryNote.style.display = 'none';
+        updateStatusUI();
+      });
+
+      window.addEventListener('online', function () {
+        updateStatusUI();
+        recoveryNote.style.display = 'block';
+        recoveryNote.textContent = 'Koneksi terdeteksi kembali, mencoba menyambung ulang...';
+
+        fetch('/up', { cache: 'no-store' })
+          .then(function (res) {
+            if (res && res.ok) {
+              window.location.reload();
+            }
+          })
+          .catch(function () {
+            fetch('/favicon.ico', { cache: 'no-store' })
+              .then(function (res) {
+                if (res && res.ok) {
+                  window.location.reload();
+                }
+              })
+              .catch(function () {});
+          });
+      });
+
+      updateStatusUI();
+    })();
+  </script>
+</body>
+</html>
