@@ -20,7 +20,7 @@ class AdminStudentReportController extends Controller
      */
     public function show(Request $request, User $user): JsonResponse
     {
-        $sessions = CbtSession::with(['exam:id,title,passing_score,total_questions'])
+        $sessions = CbtSession::with(['exam' => fn ($q) => $q->select('id', 'title', 'passing_score', 'total_questions')->with('questions:id,points')])
             ->where('user_id', $user->id)
             ->where('status', 'submitted')
             ->orderByDesc('submitted_at')
@@ -101,6 +101,7 @@ class AdminStudentReportController extends Controller
                 'predicated' => $predicated,
                 'predicated_color' => $predicatedColor,
                 'avg_cbt_score' => $avgScore,
+                'highest_cbt_score' => $gradedSessions->count() > 0 ? round((float) $gradedSessions->max('score'), 1) : 0,
                 'predicted_utbk_score' => $irtAnalytics['avg_utbk_score'] > 0 ? $irtAnalytics['avg_utbk_score'] : ($avgScore > 0 ? (int) round(500 + (($avgScore - 50) * 8)) : 0),
                 'highest_utbk_score' => $irtAnalytics['highest_utbk_score'],
                 'avg_theta' => $irtAnalytics['avg_theta'],
@@ -126,6 +127,8 @@ class AdminStudentReportController extends Controller
                     'exam_id' => $s->exam_id,
                     'title' => $s->exam?->title ?? $s->exam_title ?? 'Ujian CBT',
                     'score' => $s->score,
+                    'total_score' => (int) ($s->total_score ?? 0),
+                    'max_score' => $s->max_score,
                     'predicted_score' => $s->predicted_score,
                     'passing_score' => $passing,
                     'is_pass' => $s->score >= $passing,
@@ -229,6 +232,8 @@ class AdminStudentReportController extends Controller
             ];
         });
 
+        $maxScore = $questions->sum(fn ($q) => max(1, (int) ($q['points'] ?? 1)));
+
         return response()->json([
             'session' => [
                 'id' => $session->id,
@@ -236,6 +241,8 @@ class AdminStudentReportController extends Controller
                 'exam_title' => $session->exam?->title ?? $session->exam_title,
                 'exam_id' => $session->exam_id,
                 'score' => $session->score,
+                'total_score' => (int) ($session->total_score ?? 0),
+                'max_score' => (int) $maxScore,
                 'passing_score' => $session->exam?->passing_score ?? 70,
                 'started_at' => $session->started_at?->toIso8601String(),
                 'submitted_at' => $session->submitted_at?->toIso8601String(),
