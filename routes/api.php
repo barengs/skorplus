@@ -137,6 +137,11 @@ Route::middleware('auth:api')->group(function () {
 
         Route::get('roles/matrix', [RoleMenuController::class, 'index']);
         Route::post('roles/matrix/toggle', [RoleMenuController::class, 'toggle']);
+        Route::get('menus', [RoleMenuController::class, 'menus']);
+        Route::post('menus', [RoleMenuController::class, 'storeMenu']);
+        Route::post('menus/reorder', [RoleMenuController::class, 'reorderMenus']);
+        Route::put('menus/{menu}', [RoleMenuController::class, 'updateMenu']);
+        Route::delete('menus/{menu}', [RoleMenuController::class, 'destroyMenu']);
         Route::apiResource('roles', AdminRoleController::class);
         Route::get('users/export', [UserController::class, 'export']);
         Route::get('users/template', [UserController::class, 'downloadTemplate']);

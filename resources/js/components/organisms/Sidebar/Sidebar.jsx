@@ -22,7 +22,7 @@ export default function Sidebar({ collapsed = false, mobileOpen = false, onClose
   
   const [menus, setMenus] = React.useState({ main: [], system: [] });
 
-  React.useEffect(() => {
+  const fetchMyMenus = React.useCallback(() => {
     if (user && token) {
       api.get('/my-menus')
         .then(res => {
@@ -36,6 +36,12 @@ export default function Sidebar({ collapsed = false, mobileOpen = false, onClose
         .catch(err => console.error("Gagal memuat menu", err));
     }
   }, [user, token]);
+
+  React.useEffect(() => {
+    fetchMyMenus();
+    window.addEventListener('menus-updated', fetchMyMenus);
+    return () => window.removeEventListener('menus-updated', fetchMyMenus);
+  }, [fetchMyMenus]);
 
   const handleLogout = async () => {
     try {
