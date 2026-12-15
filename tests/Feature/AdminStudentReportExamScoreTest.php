@@ -97,6 +97,10 @@ class AdminStudentReportExamScoreTest extends TestCase
             'score' => 92,
             'total_score' => 643,
             'predicted_score' => 765,
+            'subtest_scores' => [
+                ['subtest' => 'PU — Penalaran Umum', 'correct' => 6, 'total' => 8],
+                ['subtest' => 'PM — Penalaran Matematika', 'correct' => 7, 'total' => 10],
+            ],
             'question_order' => $questionOrder,
             'started_at' => now()->subMinutes(40),
             'submitted_at' => now()->subMinutes(10),
@@ -111,6 +115,9 @@ class AdminStudentReportExamScoreTest extends TestCase
             'score' => 80,
             'total_score' => 560,
             'predicted_score' => 690,
+            'subtest_scores' => [
+                ['subtest' => 'PU — Penalaran Umum', 'correct' => 2, 'total' => 2],
+            ],
             'question_order' => null,
             'started_at' => now()->subDays(1)->subMinutes(40),
             'submitted_at' => now()->subDays(1),
@@ -136,6 +143,21 @@ class AdminStudentReportExamScoreTest extends TestCase
         $this->assertSame(80, $secondHistory['score']);
         $this->assertSame(560, $secondHistory['total_score']);
         $this->assertSame(700, $secondHistory['max_score']);
+
+        $subtests = collect($reportResponse->json('subtest_stats'));
+        $pu = $subtests->firstWhere('subtest', 'PU — Penalaran Umum');
+        $pm = $subtests->firstWhere('subtest', 'PM — Penalaran Matematika');
+
+        $this->assertNull($subtests->firstWhere('subtest', 0));
+        $this->assertNotNull($pu);
+        $this->assertSame(8, $pu['correct']);
+        $this->assertSame(10, $pu['total']);
+        $this->assertSame(80, (int) $pu['accuracy']);
+
+        $this->assertNotNull($pm);
+        $this->assertSame(7, $pm['correct']);
+        $this->assertSame(10, $pm['total']);
+        $this->assertSame(70, (int) $pm['accuracy']);
 
         $detailResponse = $this->withHeader('Authorization', "Bearer {$token}")
             ->getJson("/api/admin/cbt/sessions/{$session1->id}/detail");
