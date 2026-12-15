@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Exports\SchoolsExport;
 use App\Exports\SchoolsTemplateExport;
 use App\Exports\SchoolStudentsExport;
 use App\Exports\SchoolStudentsTemplateExport;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -168,6 +170,29 @@ class AdminSchoolController extends Controller
         $school->delete();
 
         return response()->json(['message' => 'Sekolah berhasil dihapus']);
+    }
+
+    /**
+     * Export schools to Excel (.xlsx) or CSV (.csv) file.
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx')) === 'csv' ? 'csv' : 'xlsx';
+        $writerType = $format === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX;
+        $filename = 'data-sekolah-'.date('Y-m-d').'.'.$format;
+
+        $search = $request->filled('search') ? (string) $request->query('search') : null;
+        $isActive = $request->has('is_active')
+            ? filter_var($request->query('is_active'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+            : null;
+
+        AuditLog::record(
+            'EXPORT_SCHOOLS',
+            'Admin mengekspor data sekolah ke '.strtoupper($format).'.',
+            'school'
+        );
+
+        return Excel::download(new SchoolsExport($search, $isActive), $filename, $writerType);
     }
 
     /**

@@ -146,6 +146,9 @@ Route::middleware('auth:api')->group(function () {
         // E-Learning Admin
         Route::post('elearning/ai-generator/generate', [AdminAiCourseGeneratorController::class, 'generate']);
         Route::post('elearning/ai-generator/store', [AdminAiCourseGeneratorController::class, 'store']);
+        Route::get('elearning/courses/export', [AdminElearningController::class, 'export']);
+        Route::get('elearning/courses/template', [AdminElearningController::class, 'downloadTemplate']);
+        Route::post('elearning/courses/import', [AdminElearningController::class, 'import']);
         Route::apiResource('elearning/courses', AdminElearningController::class);
         Route::apiResource('elearning/courses.modules', AdminCourseModuleController::class);
         Route::apiResource('elearning/modules.lessons', AdminModuleLessonController::class);
@@ -176,6 +179,7 @@ Route::middleware('auth:api')->group(function () {
         Route::apiResource('learning-packages', App\Http\Controllers\Admin\LearningPackageController::class);
 
         // School Management
+        Route::get('schools/export', [AdminSchoolController::class, 'export']);
         Route::get('schools/template', [AdminSchoolController::class, 'downloadTemplate']);
         Route::post('schools/import', [AdminSchoolController::class, 'import']);
         Route::apiResource('schools', AdminSchoolController::class);
