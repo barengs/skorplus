@@ -167,6 +167,9 @@ Route::middleware('auth:api')->group(function () {
         // Learning Packages
         Route::get('learning-packages/courses', [App\Http\Controllers\Admin\LearningPackageController::class, 'getCourses']);
         Route::get('learning-packages/exams', [App\Http\Controllers\Admin\LearningPackageController::class, 'getExams']);
+        Route::get('learning-packages/export', [App\Http\Controllers\Admin\LearningPackageController::class, 'export']);
+        Route::get('learning-packages/template', [App\Http\Controllers\Admin\LearningPackageController::class, 'downloadTemplate']);
+        Route::post('learning-packages/import', [App\Http\Controllers\Admin\LearningPackageController::class, 'import']);
         Route::apiResource('learning-packages', App\Http\Controllers\Admin\LearningPackageController::class);
 
         // School Management
