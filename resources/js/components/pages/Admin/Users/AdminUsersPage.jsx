@@ -504,220 +504,244 @@ export default function AdminUsersPage() {
         {/* TanStack Paginated Table */}
         <DataTable columns={columns} data={filteredUsers} loading={loading} onRowClick={handleRowClick} />
 
-        {/* Modal */}
+        {/* Modal (Wide horizontal layout) */}
         {modalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-4">
-                {editingUser ? 'Edit Pengguna' : 'Tambah Pengguna'}
-              </h2>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-5xl max-h-[95vh] overflow-y-auto p-6 shadow-2xl">
+              <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                  {editingUser ? 'Edit Pengguna' : 'Tambah Pengguna'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none cursor-pointer"
+                  aria-label="Tutup modal pengguna"
+                >
+                  ✕
+                </button>
+              </div>
 
               <form onSubmit={handleSave} className="space-y-4">
-                <div>
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Nama Lengkap <span className="text-red-500">*</span>
-                  </label>
-                  <Input
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    required
-                  />
-                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  {/* Left Column: Account, Role & School */}
+                  <div className="lg:col-span-6 space-y-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                          Nama Lengkap <span className="text-red-500">*</span>
+                        </label>
+                        <Input
+                          value={formData.name}
+                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                          required
+                          placeholder="Nama lengkap"
+                        />
+                      </div>
 
-                <div>
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Email <span className="text-red-500">*</span>
-                  </label>
-                  <Input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    required
-                  />
-                </div>
+                      <div>
+                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                          Email <span className="text-red-500">*</span>
+                        </label>
+                        <Input
+                          type="email"
+                          value={formData.email}
+                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                          required
+                          placeholder="email@domain.com"
+                        />
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Program
-                    </label>
-                    <select
-                      value={formData.program}
-                      onChange={(e) => setFormData({ ...formData, program: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                    >
-                      <option value="">Pilih Program</option>
-                      {currentSchoolPackages.length > 0 && (
-                        <optgroup label={`Paket Mitra: ${currentSchool?.name}`}>
-                          {currentSchoolPackages.map((p) => (
-                            <option key={`school-pkg-${p.id}`} value={p.name}>
-                              ⭐ {p.name}
-                            </option>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                          Role Pengguna
+                        </label>
+                        <select
+                          value={formData.role}
+                          onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                        >
+                          {availableRoles.map(role => (
+                            <option key={role.id} value={role.name}>{role.name}</option>
                           ))}
-                        </optgroup>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                          Program
+                        </label>
+                        <select
+                          value={formData.program}
+                          onChange={(e) => setFormData({ ...formData, program: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                        >
+                          <option value="">Pilih Program</option>
+                          {currentSchoolPackages.length > 0 && (
+                            <optgroup label={`Paket Mitra: ${currentSchool?.name}`}>
+                              {currentSchoolPackages.map((p) => (
+                                <option key={`school-pkg-${p.id}`} value={p.name}>
+                                  ⭐ {p.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          <optgroup label="Daftar Paket Program">
+                            {availablePrograms.map((p) => (
+                              <option key={p.id} value={p.name}>{p.name}</option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Program Standar (Legacy)">
+                            <option value="intensif">Intensif</option>
+                            <option value="mandiri">Mandiri</option>
+                            <option value="garansi">Garansi</option>
+                          </optgroup>
+                        </select>
+                        {currentSchoolPackages.length > 0 && (
+                          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                            <span>✓</span> Terpilih otomatis dari paket sekolah
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={`grid grid-cols-1 ${formData.role === 'siswa' ? 'sm:grid-cols-2' : ''} gap-3`}>
+                      <div>
+                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                          Asal Sekolah
+                        </label>
+                        <select
+                          value={formData.school_id}
+                          onChange={handleSchoolChange}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                        >
+                          <option value="">Pilih Sekolah (Opsional)</option>
+                          {availableSchools.map((s) => (
+                            <option key={s.id} value={s.id}>{s.name}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {formData.role === 'siswa' && (
+                        <div>
+                          <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                            Tingkat Kelas
+                          </label>
+                          <select
+                            value={formData.class_level}
+                            onChange={(e) => setFormData({ ...formData, class_level: e.target.value })}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                          >
+                            <option value="">Pilih Tingkat Kelas</option>
+                            {classLevels.map((lvl) => (
+                              <option key={lvl.id} value={lvl.name}>{lvl.name}</option>
+                            ))}
+                            {formData.class_level && !classLevels.some((lvl) => lvl.name === formData.class_level) && (
+                              <option value={formData.class_level}>{formData.class_level}</option>
+                            )}
+                          </select>
+                        </div>
                       )}
-                      <optgroup label="Daftar Paket Program">
-                        {availablePrograms.map((p) => (
-                          <option key={p.id} value={p.name}>{p.name}</option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Program Standar (Legacy)">
-                        <option value="intensif">Intensif</option>
-                        <option value="mandiri">Mandiri</option>
-                        <option value="garansi">Garansi</option>
-                      </optgroup>
-                    </select>
-                    {currentSchoolPackages.length > 0 && (
-                      <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-                        <span>✓</span> Terpilih otomatis dari paket sekolah
-                      </p>
-                    )}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="checkbox"
+                        id="is_active"
+                        checked={formData.is_active}
+                        onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                        className="w-4 h-4 rounded text-blue-600"
+                      />
+                      <label htmlFor="is_active" className="text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                        Aktifkan Pengguna
+                      </label>
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Role Pengguna
-                    </label>
-                    <select
-                      value={formData.role}
-                      onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                    >
-                      {availableRoles.map(role => (
-                        <option key={role.id} value={role.name}>{role.name}</option>
-                      ))}
-                    </select>
+                  {/* Right Column: Contact & Profile */}
+                  <div className="lg:col-span-6 p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                          Nomor HP / WA
+                        </label>
+                        <Input
+                          value={formData.phone}
+                          onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                          placeholder="08123456789"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                          Jenis Kelamin
+                        </label>
+                        <select
+                          value={formData.gender}
+                          onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                        >
+                          <option value="">Pilih Gender</option>
+                          <option value="laki-laki">Laki-laki</option>
+                          <option value="perempuan">Perempuan</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                          Tahun Lahir
+                        </label>
+                        <Input
+                          type="number"
+                          value={formData.birth_year}
+                          onChange={(e) => setFormData({ ...formData, birth_year: e.target.value })}
+                          placeholder="Contoh: 2006"
+                          min="1950"
+                          max="2030"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                          NISN
+                        </label>
+                        <Input
+                          value={formData.nisn}
+                          onChange={(e) => setFormData({ ...formData, nisn: e.target.value })}
+                          placeholder="10 digit NISN"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                        Alamat Lengkap
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={formData.address}
+                        onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                        placeholder="Alamat domisili atau tempat tinggal"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Nomor HP / WA
-                    </label>
-                    <Input
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder="08123456789"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Jenis Kelamin
-                    </label>
-                    <select
-                      value={formData.gender}
-                      onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                    >
-                      <option value="">Pilih Gender</option>
-                      <option value="laki-laki">Laki-laki</option>
-                      <option value="perempuan">Perempuan</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Tahun Lahir
-                    </label>
-                    <Input
-                      type="number"
-                      value={formData.birth_year}
-                      onChange={(e) => setFormData({ ...formData, birth_year: e.target.value })}
-                      placeholder="Contoh: 2006"
-                      min="1950"
-                      max="2030"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      NISN
-                    </label>
-                    <Input
-                      value={formData.nisn}
-                      onChange={(e) => setFormData({ ...formData, nisn: e.target.value })}
-                      placeholder="10 digit NISN"
-                    />
-                  </div>
-                </div>
-
-                {formData.role === 'siswa' && (
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Tingkat Kelas
-                    </label>
-                    <select
-                      value={formData.class_level}
-                      onChange={(e) => setFormData({ ...formData, class_level: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                    >
-                      <option value="">Pilih Tingkat Kelas</option>
-                      {classLevels.map((lvl) => (
-                        <option key={lvl.id} value={lvl.name}>{lvl.name}</option>
-                      ))}
-                      {formData.class_level && !classLevels.some((lvl) => lvl.name === formData.class_level) && (
-                        <option value={formData.class_level}>{formData.class_level}</option>
-                      )}
-                    </select>
-                  </div>
-                )}
-
-                <div>
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Asal Sekolah
-                  </label>
-                  <select
-                    value={formData.school_id}
-                    onChange={handleSchoolChange}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                  >
-                    <option value="">Pilih Sekolah (Opsional)</option>
-                    {availableSchools.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Alamat Lengkap
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={formData.address}
-                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    placeholder="Alamat domisili atau tempat tinggal"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="is_active"
-                    checked={formData.is_active}
-                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                    className="w-4 h-4 rounded text-blue-600"
-                  />
-                  <label htmlFor="is_active" className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                    Aktifkan Pengguna
-                  </label>
-                </div>
-
-                <div className="flex gap-3 pt-6">
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                   <Button
                     type="button"
                     variant="ghost"
                     onClick={() => setModalOpen(false)}
-                    className="flex-1"
+                    className="px-6"
                   >
                     Batal
                   </Button>
-                  <Button type="submit" className="flex-1">
+                  <Button type="submit" className="px-6">
                     Simpan
                   </Button>
                 </div>
