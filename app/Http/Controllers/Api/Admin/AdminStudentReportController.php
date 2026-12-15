@@ -61,15 +61,29 @@ class AdminStudentReportController extends Controller
             }
         }
 
-        // Agregat per mapel/subtest dari sesi terakhir (subtest_scores: {subtest: {correct, total}})
+        // Agregat per mapel/subtest dari sesi CBT (mendukung list [{subtest, correct, total}] maupun map asosiatif)
         $subtestStats = [];
         foreach ($sessions as $session) {
-            foreach ($session->subtest_scores ?? [] as $name => $val) {
-                if (! isset($subtestStats[$name])) {
-                    $subtestStats[$name] = ['subtest' => $name, 'correct' => 0, 'total' => 0];
+            foreach ($session->subtest_scores ?? [] as $key => $val) {
+                if (! is_array($val)) {
+                    continue;
                 }
-                $subtestStats[$name]['correct'] += $val['correct'] ?? 0;
-                $subtestStats[$name]['total'] += $val['total'] ?? 0;
+
+                $subtestName = $val['subtest']
+                    ?? $val['name']
+                    ?? $val['subject']
+                    ?? (is_string($key) ? $key : 'Umum');
+                $subtestName = trim((string) $subtestName) !== '' ? trim((string) $subtestName) : 'Umum';
+
+                if (! isset($subtestStats[$subtestName])) {
+                    $subtestStats[$subtestName] = [
+                        'subtest' => $subtestName,
+                        'correct' => 0,
+                        'total' => 0,
+                    ];
+                }
+                $subtestStats[$subtestName]['correct'] += (int) ($val['correct'] ?? 0);
+                $subtestStats[$subtestName]['total'] += (int) ($val['total'] ?? 0);
             }
         }
         $subtestStats = collect($subtestStats)->map(function ($st) {
