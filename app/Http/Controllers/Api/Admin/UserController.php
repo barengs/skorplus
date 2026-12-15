@@ -2,11 +2,20 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Exports\UsersExport;
+use App\Exports\UsersTemplateExport;
 use App\Http\Controllers\Controller;
+use App\Imports\UsersImport;
+use App\Models\AuditLog;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Maatwebsite\Excel\Excel as ExcelFormat;
+use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class UserController extends Controller
 {
@@ -229,5 +238,120 @@ class UserController extends Controller
         $user->delete();
 
         return response()->json(['message' => 'User deleted successfully']);
+    }
+
+    /**
+     * Export users backup to Excel (.xlsx) or CSV (.csv).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx')) === 'csv' ? 'csv' : 'xlsx';
+        $writerType = $format === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX;
+        $filename = 'backup-data-pengguna-'.date('Y-m-d').'.'.$format;
+
+        $role = $request->query('role') ? (string) $request->query('role') : null;
+        $program = $request->query('program') ? (string) $request->query('program') : null;
+        $search = $request->query('search') ? (string) $request->query('search') : null;
+
+        AuditLog::record(
+            'EXPORT_USERS_BACKUP',
+            'Admin mengekspor backup data pengguna ke '.strtoupper($format).'.',
+            'user'
+        );
+
+        return Excel::download(new UsersExport($role, $program, $search), $filename, $writerType);
+    }
+
+    /**
+     * Download Excel or CSV template for importing/restoring users.
+     */
+    public function downloadTemplate(Request $request): BinaryFileResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx')) === 'csv' ? 'csv' : 'xlsx';
+        $writerType = $format === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX;
+        $filename = 'template-import-data-pengguna.'.$format;
+
+        return Excel::download(new UsersTemplateExport, $filename, $writerType);
+    }
+
+    /**
+     * Import or restore users from Excel (.xlsx, .xls) or CSV (.csv).
+     */
+    public function import(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => 'required|file|extensions:xlsx,xls,csv|max:10240',
+            'mode' => 'nullable|string|in:skip,restore',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $restoreExisting = $request->input('mode', 'skip') === 'restore';
+
+        try {
+            $import = new UsersImport($restoreExisting);
+
+            Excel::import($import, $request->file('file'));
+
+            $imported = $import->getImportedCount();
+            $updated = $import->getUpdatedCount();
+            $skipped = $import->getSkippedCount();
+            $skippedDetails = $import->getSkippedDetails();
+            $errors = $import->getErrors();
+
+            if (! empty($errors)) {
+                AuditLog::record(
+                    'IMPORT_USERS_RESTORE',
+                    "Admin melakukan restore/import pengguna (baru: {$imported}, diperbarui: {$updated}, dilewati: {$skipped}, gagal: ".count($errors).').',
+                    'user',
+                    null,
+                    ['errors' => $errors, 'skipped_details' => $skippedDetails, 'mode' => $restoreExisting ? 'restore' : 'skip']
+                );
+
+                return response()->json([
+                    'message' => "Proses selesai: {$imported} baru, {$updated} diperbarui, {$skipped} dilewati, ".count($errors).' gagal.',
+                    'imported' => $imported,
+                    'updated' => $updated,
+                    'skipped' => $skipped,
+                    'skipped_details' => $skippedDetails,
+                    'errors' => $errors,
+                ], 207);
+            }
+
+            $parts = [];
+            if ($imported > 0) {
+                $parts[] = "{$imported} pengguna baru ditambahkan";
+            }
+            if ($updated > 0) {
+                $parts[] = "{$updated} pengguna dipulihkan/diperbarui";
+            }
+            if ($skipped > 0) {
+                $parts[] = "{$skipped} dilewati karena sudah terdaftar/duplikat";
+            }
+            $message = ! empty($parts)
+                ? 'Proses selesai: '.implode(', ', $parts).'.'
+                : 'Tidak ada data pengguna baru yang diproses.';
+
+            AuditLog::record(
+                'IMPORT_USERS_RESTORE',
+                "Admin melakukan restore/import pengguna (baru: {$imported}, diperbarui: {$updated}, dilewati: {$skipped}).",
+                'user',
+                null,
+                ['imported_count' => $imported, 'updated_count' => $updated, 'skipped_count' => $skipped, 'mode' => $restoreExisting ? 'restore' : 'skip']
+            );
+
+            return response()->json([
+                'message' => $message,
+                'imported' => $imported,
+                'updated' => $updated,
+                'skipped' => $skipped,
+                'skipped_details' => $skippedDetails,
+                'errors' => [],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Gagal mengimpor/restore data pengguna: '.$e->getMessage()], 500);
+        }
     }
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import AppLayout from '../../../templates/AppLayout';
@@ -14,6 +14,7 @@ import {
 } from '../../../../features/admin/adminUsersSlice';
 import api from '../../../../services/api';
 import { toast } from 'react-toastify';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 export default function AdminUsersPage() {
   const dispatch = useDispatch();
@@ -32,6 +33,12 @@ export default function AdminUsersPage() {
   
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [exportingFormat, setExportingFormat] = useState(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [restoreMode, setRestoreMode] = useState('skip');
+  const [importing, setImporting] = useState(false);
+  const importFileInputRef = useRef(null);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -140,6 +147,130 @@ export default function AdminUsersPage() {
       } catch (err) {
         toast.error(err || 'Gagal menghapus pengguna');
       }
+    }
+  };
+
+  const handleExportBackup = async (format = 'xlsx') => {
+    try {
+      setExportingFormat(format);
+      const response = await api.get(`/admin/users/export?format=${format}`, {
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `backup-data-pengguna-${new Date().toISOString().split('T')[0]}.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success(`Backup data pengguna (${format.toUpperCase()}) berhasil diunduh!`);
+    } catch {
+      toast.error(`Gagal mengekspor backup pengguna (${format.toUpperCase()})`);
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
+  const handleDownloadTemplate = async (format = 'xlsx') => {
+    try {
+      const response = await api.get(`/admin/users/template?format=${format}`, {
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `template-import-data-pengguna.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success(`Template ${format.toUpperCase()} pengguna berhasil diunduh!`);
+    } catch {
+      toast.error('Gagal mengunduh template pengguna');
+    }
+  };
+
+  const handleImportRestore = async (e) => {
+    e.preventDefault();
+    if (!importFile) {
+      toast.error('Pilih file Excel atau CSV terlebih dahulu');
+      return;
+    }
+
+    const payload = new FormData();
+    payload.append('file', importFile);
+    payload.append('mode', restoreMode);
+
+    try {
+      setImporting(true);
+      const response = await api.post('/admin/users/import', payload, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+
+      const {
+        message,
+        imported = 0,
+        updated = 0,
+        skipped = 0,
+        skipped_details: skippedDetails = [],
+        errors: rowErrors = [],
+      } = response.data || {};
+
+      if (imported > 0 || updated > 0) {
+        toast.success(message || `Berhasil memproses ${imported + updated} pengguna!`);
+      } else if (skipped > 0 && rowErrors.length === 0) {
+        toast.info(message || `${skipped} pengguna dilewati karena sudah terdaftar.`);
+      }
+
+      if (skipped > 0 && skippedDetails.length > 0) {
+        toast.warning(
+          <div>
+            <strong>{skipped} baris dilewati (duplikat / sudah terdaftar):</strong>
+            <ul className="list-disc pl-4 mt-1 text-xs">
+              {skippedDetails.slice(0, 3).map((item, idx) => <li key={idx}>{item}</li>)}
+              {skippedDetails.length > 3 && <li>...dan {skippedDetails.length - 3} lainnya</li>}
+            </ul>
+          </div>,
+          { autoClose: 7000 }
+        );
+      }
+
+      if (rowErrors.length > 0) {
+        toast.error(
+          <div>
+            <strong>{rowErrors.length} baris gagal diproses:</strong>
+            <ul className="list-disc pl-4 mt-1 text-xs">
+              {rowErrors.slice(0, 3).map((item, idx) => <li key={idx}>{item}</li>)}
+              {rowErrors.length > 3 && <li>...dan {rowErrors.length - 3} lainnya</li>}
+            </ul>
+          </div>,
+          { autoClose: 8000 }
+        );
+      }
+
+      setImportModalOpen(false);
+      setImportFile(null);
+      if (importFileInputRef.current) {
+        importFileInputRef.current.value = '';
+      }
+      dispatch(fetchAdminUsers());
+    } catch (err) {
+      const errors = err.response?.data?.errors;
+      if (errors) {
+        toast.error(
+          <div>
+            <strong>Validasi gagal:</strong>
+            <ul className="list-disc pl-4 mt-1 text-xs">
+              {Object.values(errors).flat().map((e, i) => <li key={i}>{e}</li>)}
+            </ul>
+          </div>
+        );
+      } else {
+        toast.error(err.response?.data?.message || 'Gagal melakukan import/restore data pengguna');
+      }
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -266,7 +397,33 @@ export default function AdminUsersPage() {
             <h2 className="text-2xl font-black text-slate-900 dark:text-slate-100">Manajemen Pengguna</h2>
             <p className="text-slate-600 dark:text-slate-400 text-sm">Total Pengguna Terdaftar: {users.length}</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => handleExportBackup('xlsx')}
+              disabled={exportingFormat !== null}
+              className="text-xs flex items-center gap-1.5"
+            >
+              <FontAwesomeIcon icon={['fas', 'file-excel']} className="text-emerald-600" />
+              <span>{exportingFormat === 'xlsx' ? 'Mengekspor...' : 'Backup Excel'}</span>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => handleExportBackup('csv')}
+              disabled={exportingFormat !== null}
+              className="text-xs flex items-center gap-1.5"
+            >
+              <FontAwesomeIcon icon={['fas', 'file-csv']} className="text-blue-600" />
+              <span>{exportingFormat === 'csv' ? 'Mengekspor...' : 'Backup CSV'}</span>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setImportModalOpen(true)}
+              className="text-xs border-emerald-500/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center gap-1.5"
+            >
+              <FontAwesomeIcon icon={['fas', 'file-import']} />
+              <span>Restore / Import</span>
+            </Button>
             <Button variant="outline" onClick={() => navigate('/admin/class-levels')}>
               🎓 Master Tingkat Kelas
             </Button>
@@ -562,6 +719,115 @@ export default function AdminUsersPage() {
                   </Button>
                   <Button type="submit" className="flex-1">
                     Simpan
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Backup/Restore & Import Modal */}
+        {importModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <FontAwesomeIcon icon={['fas', 'file-import']} className="text-blue-500" />
+                  Restore / Import Data Pengguna
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => { setImportModalOpen(false); setImportFile(null); }}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer"
+                  aria-label="Tutup modal import pengguna"
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="text-xs text-slate-500 mb-4">
+                Unggah file hasil Backup atau file berdasarkan Template untuk memulihkan dan mengimpor seluruh akun pengguna (siswa, tutor, admin sekolah, admin).
+              </p>
+
+              <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-emerald-800 dark:text-emerald-200">Template Data Pengguna</div>
+                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400">Format .xlsx &amp; .csv siap isi</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => handleDownloadTemplate('xlsx')} className="border-emerald-500 text-emerald-600 hover:bg-emerald-500 hover:text-white text-xs">
+                    <FontAwesomeIcon icon={['fas', 'download']} className="mr-1.5" />
+                    Template Excel
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => handleDownloadTemplate('csv')} className="border-blue-500 text-blue-600 hover:bg-blue-500 hover:text-white text-xs">
+                    <FontAwesomeIcon icon={['fas', 'download']} className="mr-1.5" />
+                    Template CSV
+                  </Button>
+                </div>
+              </div>
+
+              <div className="mb-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="text-xs font-bold text-slate-700 dark:text-slate-200">Mode Penanganan Email yang Sudah Ada:</div>
+                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="restore_mode"
+                    value="skip"
+                    checked={restoreMode === 'skip'}
+                    onChange={() => setRestoreMode('skip')}
+                    className="mt-0.5 text-blue-600"
+                  />
+                  <span>
+                    <strong>Lewati Pengguna Terdaftar (Aman)</strong> — hanya menambah akun baru dan melewati email/NISN yang sudah ada.
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="restore_mode"
+                    value="restore"
+                    checked={restoreMode === 'restore'}
+                    onChange={() => setRestoreMode('restore')}
+                    className="mt-0.5 text-blue-600"
+                  />
+                  <span>
+                    <strong>Restore / Perbarui Data Lama</strong> — menimpa data profil, role, sekolah, dan status pengguna yang cocok berdasarkan email (password lama dipertahankan bila kolom <code>password</code> kosong).
+                  </span>
+                </label>
+              </div>
+
+              <div className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                <strong>Catatan Keamanan Backup:</strong> Demi keamanan, kolom <code>password</code> pada file Backup sengaja dikosongkan. Untuk akun baru tanpa password, password default-nya adalah <code>NISN</code> (bagi siswa) atau <code>password123</code>.
+              </div>
+
+              <form onSubmit={handleImportRestore} className="space-y-4">
+                <div className="p-4 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-blue-500 transition-colors text-center">
+                  <input
+                    type="file"
+                    ref={importFileInputRef}
+                    onChange={e => setImportFile(e.target.files?.[0] || null)}
+                    accept=".xlsx,.xls,.csv"
+                    className="hidden"
+                    id="users_import_file_input"
+                  />
+                  <label htmlFor="users_import_file_input" className="cursor-pointer block">
+                    <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 mx-auto flex items-center justify-center text-xl mb-2">
+                      <FontAwesomeIcon icon={['fas', 'file-excel']} />
+                    </div>
+                    <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      {importFile ? importFile.name : 'Klik untuk memilih file Backup / Excel / CSV'}
+                    </div>
+                    <div className="text-xs text-slate-400 mt-1">
+                      Format yang didukung: .xlsx, .xls, .csv
+                    </div>
+                  </label>
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <Button type="button" variant="ghost" onClick={() => { setImportModalOpen(false); setImportFile(null); }} className="flex-1">
+                    Batal
+                  </Button>
+                  <Button type="submit" className="flex-1" disabled={importing || !importFile}>
+                    {importing ? 'Memproses...' : (restoreMode === 'restore' ? 'Mulai Restore' : 'Mulai Import')}
                   </Button>
                 </div>
               </form>

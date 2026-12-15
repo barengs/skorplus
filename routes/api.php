@@ -129,6 +129,9 @@ Route::middleware('auth:api')->group(function () {
         Route::get('roles/matrix', [RoleMenuController::class, 'index']);
         Route::post('roles/matrix/toggle', [RoleMenuController::class, 'toggle']);
         Route::apiResource('roles', AdminRoleController::class);
+        Route::get('users/export', [UserController::class, 'export']);
+        Route::get('users/template', [UserController::class, 'downloadTemplate']);
+        Route::post('users/import', [UserController::class, 'import']);
         Route::apiResource('users', UserController::class);
         Route::apiResource('class-levels', AdminClassLevelController::class)->except(['show']);
         Route::post('top-campuses/sync', [AdminTopCampusController::class, 'syncFromSource']);
