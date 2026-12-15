@@ -90,9 +90,14 @@ class LandingController extends Controller
             ->where('is_published', true)
             ->get();
 
+        $promo = LandingPromo::where('is_active', true)->latest()->first();
+        if ($promo) {
+            $promo->ensureEndsAtInitialized();
+        }
+
         return response()->json([
             'hero' => LandingHero::where('is_active', true)->latest()->first(),
-            'promo' => LandingPromo::where('is_active', true)->latest()->first(),
+            'promo' => $promo,
             'stats' => Stat::where('is_active', true)->orderBy('sort_order')->get(),
             'features' => Feature::where('is_active', true)->orderBy('sort_order')->get(),
             'testimonials' => $testimonials,

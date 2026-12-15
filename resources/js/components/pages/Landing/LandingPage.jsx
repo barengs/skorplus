@@ -10,20 +10,71 @@ import { formatRupiah } from '../../../utils/currencyHelper';
 import FacilityCustomIcon from './FacilityIcons';
 
 // ── Countdown Component ──────────────────────────────────────────────────────
-function PromoCountdown({ seconds }) {
-  const [time, setTime] = useState(seconds || 0);
+function normalizePromoData(rawPromo) {
+  if (!rawPromo) return null;
+  if (rawPromo._clientEndsAtMs) return rawPromo;
+
+  const remaining = rawPromo.remaining_seconds !== undefined && rawPromo.remaining_seconds !== null
+    ? Number(rawPromo.remaining_seconds)
+    : null;
+
+  let clientEndsAtMs = null;
+  if (remaining !== null && !Number.isNaN(remaining)) {
+    clientEndsAtMs = Date.now() + Math.max(0, remaining) * 1000;
+  } else if (rawPromo.ends_at) {
+    const parsed = Date.parse(rawPromo.ends_at);
+    if (!Number.isNaN(parsed)) {
+      clientEndsAtMs = parsed;
+    }
+  } else if (Number(rawPromo.countdown_seconds) > 0) {
+    clientEndsAtMs = Date.now() + Number(rawPromo.countdown_seconds) * 1000;
+  }
+
+  return {
+    ...rawPromo,
+    _clientEndsAtMs: clientEndsAtMs,
+  };
+}
+
+function PromoCountdown({ targetMs, seconds }) {
+  const computeRemaining = () => {
+    if (targetMs) {
+      return Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+    }
+    return Math.max(0, Number(seconds) || 0);
+  };
+
+  const [time, setTime] = useState(computeRemaining);
+
   useEffect(() => {
-    setTime(seconds || 0);
-  }, [seconds]);
-  
-  useEffect(() => {
-    if (time <= 0) return;
-    const id = setInterval(() => setTime((t) => (t > 0 ? t - 1 : 0)), 1000);
-    return () => clearInterval(id);
-  }, [time]);
-  
+    setTime(computeRemaining());
+    if (!targetMs && (!seconds || seconds <= 0)) return;
+
+    const tick = () => {
+      setTime((prev) => {
+        if (targetMs) {
+          return Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+        }
+        return prev > 0 ? prev - 1 : 0;
+      });
+    };
+
+    const id = setInterval(tick, 1000);
+    const onVisibility = () => {
+      if (!document.hidden) tick();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [targetMs, seconds]);
+
   const fmt = (n) => String(n).padStart(2, '0');
-  const h = Math.floor(time / 3600), m = Math.floor((time % 3600) / 60), s = time % 60;
+  const h = Math.floor(time / 3600);
+  const m = Math.floor((time % 3600) / 60);
+  const s = time % 60;
   return (
     <span className="font-mono font-bold text-amber-400">
       {fmt(h)}:{fmt(m)}:{fmt(s)}
@@ -38,7 +89,7 @@ let landingMemoryCache = null;
 export function LandingNav({ promo: propPromo }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [promo, setPromo] = useState(propPromo || globalPromoCache);
+  const [promo, setPromo] = useState(() => normalizePromoData(propPromo || globalPromoCache));
   const location = useLocation();
   const isHomePage = location.pathname === '/';
 
@@ -52,15 +103,17 @@ export function LandingNav({ promo: propPromo }) {
 
   useEffect(() => {
     if (propPromo) {
-      globalPromoCache = propPromo;
-      setPromo(propPromo);
+      const normalized = normalizePromoData(propPromo);
+      globalPromoCache = normalized;
+      setPromo(normalized);
     } else if (!globalPromoCache) {
       axios
         .get('/api/landing')
         .then((res) => {
           if (res.data?.promo) {
-            globalPromoCache = res.data.promo;
-            setPromo(res.data.promo);
+            const normalized = normalizePromoData(res.data.promo);
+            globalPromoCache = normalized;
+            setPromo(normalized);
           }
         })
         .catch(() => {});
@@ -103,7 +156,12 @@ export function LandingNav({ promo: propPromo }) {
       {promo && promo.is_active && (
         <div className="bg-gradient-to-r from-blue-600 to-violet-600 text-white text-center py-2 text-xs font-semibold flex items-center justify-center gap-3">
           <span>{promo.text}</span>
-          {promo.countdown_seconds > 0 && <PromoCountdown seconds={promo.countdown_seconds} />}
+          {(promo.remaining_seconds ?? promo.countdown_seconds) > 0 && (
+            <PromoCountdown
+              targetMs={promo._clientEndsAtMs}
+              seconds={promo.remaining_seconds ?? promo.countdown_seconds}
+            />
+          )}
         </div>
       )}
 
