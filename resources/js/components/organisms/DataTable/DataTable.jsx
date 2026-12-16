@@ -31,18 +31,18 @@ export default function DataTable({ columns, data, loading, onSearch, onRowClick
   return (
     <div className="w-full">
       {onSearch && (
-        <div className="mb-4">
+        <div className="mb-3">
           <input
             value={globalFilter ?? ''}
             onChange={e => setGlobalFilter(e.target.value)}
-            className="w-full md:w-1/3 px-4 py-2 border rounded-md bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full md:w-1/3 px-3 py-1.5 border rounded-md bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 outline-none"
             placeholder="Ketik untuk mencari..."
           />
         </div>
       )}
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto">
-        <table className="w-full text-sm text-left">
+        <table className="w-full text-[13px] leading-snug text-left">
           <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
@@ -50,9 +50,9 @@ export default function DataTable({ columns, data, loading, onSearch, onRowClick
                   <th
                     key={header.id}
                     onClick={header.column.getToggleSortingHandler()}
-                    className={`px-6 py-3 font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider ${header.column.getCanSort() ? 'cursor-pointer select-none hover:bg-slate-100 dark:hover:bg-slate-700/50' : ''}`}
+                    className={`px-3.5 py-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap ${header.column.getCanSort() ? 'cursor-pointer select-none hover:bg-slate-100 dark:hover:bg-slate-700/50' : ''}`}
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       {flexRender(
                         header.column.columnDef.header,
                         header.getContext()
@@ -70,14 +70,14 @@ export default function DataTable({ columns, data, loading, onSearch, onRowClick
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {loading ? (
               <tr>
-                <td colSpan={columns.length} className="px-6 py-12 text-center">
+                <td colSpan={columns.length} className="px-4 py-8 text-center">
                   <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                   <p className="text-slate-500">Memuat data...</p>
                 </td>
               </tr>
             ) : table.getRowModel().rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-6 py-12 text-center text-slate-500">
+                <td colSpan={columns.length} className="px-4 py-8 text-center text-slate-500">
                   Tidak ada data yang ditemukan.
                 </td>
               </tr>
@@ -91,7 +91,7 @@ export default function DataTable({ columns, data, loading, onSearch, onRowClick
                   className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group ${onRowClick ? 'cursor-pointer' : ''}`}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-6 py-4 text-slate-700 dark:text-slate-300">
+                    <td key={cell.id} className="px-3.5 py-2 text-slate-700 dark:text-slate-300 align-middle">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
@@ -103,15 +103,15 @@ export default function DataTable({ columns, data, loading, onSearch, onRowClick
       </div>
 
       {/* Pagination Controls */}
-      <div className="flex flex-col sm:flex-row items-center justify-between py-4 gap-4">
-        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+      <div className="flex flex-col sm:flex-row items-center justify-between py-2.5 gap-2.5">
+        <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
           <span>Menampilkan</span>
           <select
             value={table.getState().pagination.pageSize}
             onChange={e => {
               table.setPageSize(Number(e.target.value))
             }}
-            className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded px-2 py-1 outline-none focus:ring-1 focus:ring-blue-500"
+            className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-blue-500"
           >
             {[10, 20, 30, 40, 50].map(pageSize => (
               <option key={pageSize} value={pageSize}>
@@ -121,7 +121,7 @@ export default function DataTable({ columns, data, loading, onSearch, onRowClick
           </select>
           <span>baris dari {table.getPrePaginationRowModel().rows.length} data</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             size="sm"
@@ -138,7 +138,7 @@ export default function DataTable({ columns, data, loading, onSearch, onRowClick
           >
             {'<'}
           </Button>
-          <span className="text-sm px-2 text-slate-700 dark:text-slate-300">
+          <span className="text-xs sm:text-sm px-1.5 text-slate-700 dark:text-slate-300">
             Halaman {table.getState().pagination.pageIndex + 1} / {table.getPageCount() || 1}
           </span>
           <Button
