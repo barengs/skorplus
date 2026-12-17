@@ -261,6 +261,7 @@ class AdminStudentReportController extends Controller
                 'started_at' => $session->started_at?->toIso8601String(),
                 'submitted_at' => $session->submitted_at?->toIso8601String(),
                 'duration_seconds' => $session->duration_seconds,
+                'elapsed_seconds' => $session->getActualDurationSeconds(),
                 'correct_count' => $items->where('is_correct', true)->count(),
                 'wrong_count' => $items->where('is_correct', false)->where('is_answered', true)->count(),
                 'empty_count' => $items->where('is_answered', false)->count(),

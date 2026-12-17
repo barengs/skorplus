@@ -101,6 +101,26 @@ class CbtSession extends Model
     }
 
     /**
+     * Calculate actual elapsed duration in seconds, safely clamped between 0 and duration_seconds.
+     */
+    public function getActualDurationSeconds(): int
+    {
+        if (! $this->started_at) {
+            return 0;
+        }
+
+        $endTime = ($this->status === 'submitted' && $this->submitted_at) ? $this->submitted_at : now();
+        $elapsed = max(0, (int) $this->started_at->diffInSeconds($endTime, false));
+        $durationSeconds = (int) ($this->duration_seconds ?: 0);
+
+        if ($durationSeconds > 0) {
+            return min($elapsed, $durationSeconds);
+        }
+
+        return $elapsed;
+    }
+
+    /**
      * Auto-submit ongoing sessions that have exceeded their duration,
      * and delete/cleanup unattempted abandoned sessions with 0 answers.
      */
@@ -399,6 +419,15 @@ class CbtSession extends Model
         $submittedAt = $forcedSubmittedAt ? $forcedSubmittedAt->copy() : now();
         if ($submittedAt->isFuture()) {
             $submittedAt = now();
+        }
+        if ($locked->started_at) {
+            $maxAllowedSubmittedAt = $locked->started_at->copy()->addSeconds((int) ($locked->duration_seconds ?: 5400) + 60);
+            if ($submittedAt->gt($maxAllowedSubmittedAt)) {
+                $submittedAt = $maxAllowedSubmittedAt;
+            }
+            if ($submittedAt->lt($locked->started_at)) {
+                $submittedAt = $locked->started_at->copy();
+            }
         }
 
         $locked->update([

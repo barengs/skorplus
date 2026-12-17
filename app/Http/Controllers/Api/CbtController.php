@@ -185,8 +185,8 @@ class CbtController extends Controller
         }
 
         $durationSeconds = (int) ($session->duration_seconds ?: 5400);
-        $elapsedSeconds = $session->started_at ? (int) $session->started_at->diffInSeconds(now()) : 0;
-        $remainingSeconds = max(0, $durationSeconds - $elapsedSeconds);
+        $elapsedSeconds = $session->started_at ? max(0, (int) $session->started_at->diffInSeconds(now(), false)) : 0;
+        $remainingSeconds = max(0, min($durationSeconds, $durationSeconds - $elapsedSeconds));
 
         // Auto-submit if session is well past duration + grace period
         if ($session->started_at && $session->started_at->copy()->addSeconds($durationSeconds + 75)->isPast()) {
@@ -406,8 +406,8 @@ class CbtController extends Controller
 
             if ($existingSession) {
                 $durationSeconds = (int) ($existingSession->duration_seconds ?: 5400);
-                $elapsedSeconds = $existingSession->started_at ? (int) $existingSession->started_at->diffInSeconds(now()) : 0;
-                $remainingSeconds = max(0, $durationSeconds - $elapsedSeconds);
+                $elapsedSeconds = $existingSession->started_at ? max(0, (int) $existingSession->started_at->diffInSeconds(now(), false)) : 0;
+                $remainingSeconds = max(0, min($durationSeconds, $durationSeconds - $elapsedSeconds));
 
                 if ($remainingSeconds > 0) {
                     $questions = $existingSession->question_order ?? [];
@@ -431,6 +431,7 @@ class CbtController extends Controller
                         'questions' => $clientQuestions,
                         'answers' => $answers,
                         'remaining_seconds' => $remainingSeconds,
+                        'server_time' => now()->toIso8601String(),
                         'is_resumed' => true,
                         'message' => 'Melanjutkan sesi ujian Anda yang sedang berlangsung.',
                     ], 200);
@@ -440,12 +441,16 @@ class CbtController extends Controller
             }
         }
 
+        $resolvedDurationSeconds = ($exam && (int) $exam->duration_minutes > 0)
+            ? (int) $exam->duration_minutes * 60
+            : min(14400, max(60, (int) ($request->duration_seconds ?? 5400)));
+
         $session = CbtSession::create([
             'user_id' => auth('api')->id(),
             'exam_id' => $exam?->id,
             'exam_type' => $request->exam_type ?? ($exam ? 'REAL' : 'PPU'),
             'exam_title' => $request->exam_title ?? ($exam?->title ?? 'Ujian CBT'),
-            'duration_seconds' => $request->duration_seconds ?? ($exam?->duration_minutes ?? 90) * 60,
+            'duration_seconds' => $resolvedDurationSeconds,
             'started_at' => now(),
             'status' => 'ongoing',
             'question_order' => $questions,
@@ -461,6 +466,8 @@ class CbtController extends Controller
         return response()->json([
             'session' => $session,
             'questions' => $clientQuestions,
+            'remaining_seconds' => $resolvedDurationSeconds,
+            'server_time' => now()->toIso8601String(),
         ], 201);
     }
 
@@ -515,6 +522,16 @@ class CbtController extends Controller
                 return ['inactive' => true];
             }
 
+            if ($locked->last_violation_at !== null && abs((int) $locked->last_violation_at->diffInSeconds(now(), false)) < 5) {
+                return [
+                    'inactive' => false,
+                    'debounced' => true,
+                    'locked' => $locked,
+                    'violation_count' => (int) $locked->violation_count,
+                    'force_submitted' => false,
+                ];
+            }
+
             $violationCount = ((int) $locked->violation_count) + 1;
             $logs = $locked->violation_logs ?? [];
             $logs[] = [
@@ -536,6 +553,7 @@ class CbtController extends Controller
 
             return [
                 'inactive' => false,
+                'debounced' => false,
                 'locked' => $locked,
                 'violation_count' => $violationCount,
                 'force_submitted' => $forceSubmitted,
@@ -544,6 +562,16 @@ class CbtController extends Controller
 
         if ($outcome['inactive']) {
             return response()->json(['message' => 'Sesi sudah tidak aktif.'], 422);
+        }
+
+        if (! empty($outcome['debounced'])) {
+            return response()->json([
+                'message' => 'Pelanggaran masih dalam kejadian yang sama dan tidak dihitung ganda.',
+                'debounced' => true,
+                'violation_count' => $outcome['violation_count'],
+                'remaining_strikes' => max(0, $maxViolations - $outcome['violation_count']),
+                'force_submitted' => false,
+            ]);
         }
 
         /** @var CbtSession $lockedSession */
