@@ -180,8 +180,8 @@ class AdminCbtController extends Controller
                     'user_email' => $session->user?->email ?? 'N/A',
                     'exam_id' => $session->exam_id,
                     'exam_title' => $session->exam_title ?: ($session->exam?->title ?? 'Ujian CBT'),
-                    'started_at' => $session->started_at?->format('Y-m-d H:i:s'),
-                    'submitted_at' => $session->submitted_at?->format('Y-m-d H:i:s'),
+                    'started_at' => $session->started_at?->toIso8601String(),
+                    'submitted_at' => $session->submitted_at?->toIso8601String(),
                     'duration_seconds' => $session->duration_seconds,
                     'score' => $session->score,
                     'total_score' => (int) ($session->total_score ?? 0),
@@ -190,7 +190,7 @@ class AdminCbtController extends Controller
                     'answered_count' => $answeredCount,
                     'total_questions' => $totalQuestions,
                     'progress_percent' => $totalQuestions > 0 ? round(($answeredCount / $totalQuestions) * 100) : 0,
-                    'elapsed_seconds' => $session->started_at ? now()->diffInSeconds($session->started_at) : 0,
+                    'elapsed_seconds' => $session->getActualDurationSeconds(),
                 ];
             });
 
@@ -259,8 +259,8 @@ class AdminCbtController extends Controller
                     'user_email' => $session->user?->email ?? 'N/A',
                     'exam_id' => $session->exam_id,
                     'exam_title' => $session->exam_title ?: ($session->exam?->title ?? 'Ujian CBT'),
-                    'started_at' => $session->started_at?->format('Y-m-d H:i:s'),
-                    'submitted_at' => $session->submitted_at?->format('Y-m-d H:i:s'),
+                    'started_at' => $session->started_at?->toIso8601String(),
+                    'submitted_at' => $session->submitted_at?->toIso8601String(),
                     'duration_seconds' => $session->duration_seconds,
                     'score' => $session->score,
                     'total_score' => (int) ($session->total_score ?? 0),
@@ -269,7 +269,7 @@ class AdminCbtController extends Controller
                     'answered_count' => $answeredCount,
                     'total_questions' => $totalQuestions,
                     'progress_percent' => $totalQuestions > 0 ? round(($answeredCount / $totalQuestions) * 100) : 0,
-                    'elapsed_seconds' => $session->started_at ? now()->diffInSeconds($session->started_at) : 0,
+                    'elapsed_seconds' => $session->getActualDurationSeconds(),
                 ];
             });
 

@@ -560,7 +560,15 @@ export const printCbtSessionDetailPDF = (sessionDetail) => {
             <td class="value font-bold">${session.student_name || '-'}</td>
             <td class="label">Waktu Pengerjaan</td>
             <td class="colon">:</td>
-            <td class="value">${session.duration_seconds ? Math.floor(session.duration_seconds / 60) : 0} Menit</td>
+            <td class="value">${(() => {
+              const elapsedSec = Number(session.elapsed_seconds);
+              if (Number.isFinite(elapsedSec) && elapsedSec > 0) {
+                const actualStr = elapsedSec < 60 ? `${elapsedSec} Detik` : `${Math.round(elapsedSec / 60)} Menit`;
+                const allocMin = session.duration_seconds ? Math.floor(session.duration_seconds / 60) : 0;
+                return allocMin > 0 ? `${actualStr} (Alokasi ${allocMin} Menit)` : actualStr;
+              }
+              return `${session.duration_seconds ? Math.floor(session.duration_seconds / 60) : 0} Menit`;
+            })()}</td>
           </tr>
           <tr>
             <td class="label">Tanggal Selesai</td>

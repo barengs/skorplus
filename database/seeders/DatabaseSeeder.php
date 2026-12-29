@@ -45,6 +45,9 @@ class DatabaseSeeder extends Seeder
 
             // 10. Audit Log Activity Trail (depends on users, schools, courses & exams)
             AuditLogSeeder::class,
+
+            // 11. Sample News CMS Articles (depends on admin user if present)
+            NewsSeeder::class,
         ]);
     }
 }

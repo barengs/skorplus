@@ -8,6 +8,7 @@ import Button from '../../atoms/Button';
 import ThemeToggle from '../../atoms/ThemeToggle';
 import { formatRupiah } from '../../../utils/currencyHelper';
 import FacilityCustomIcon from './FacilityIcons';
+import { formatNewsDate, getSafeImageUrl } from '../News/newsUtils';
 
 // ── Countdown Component ──────────────────────────────────────────────────────
 function normalizePromoData(rawPromo) {
@@ -126,6 +127,7 @@ export function LandingNav({ promo: propPromo }) {
     { href: isHomePage ? '#program' : '/#program', label: 'Program' },
     { href: isHomePage ? '#fasilitas' : '/#fasilitas', label: 'Fasilitas' },
     { href: '/kursus', label: 'Kursus', isRoute: true },
+    { href: '/berita', label: 'Berita', isRoute: true },
     { href: isHomePage ? '#testimoni' : '/#testimoni', label: 'Testimoni' },
     { href: isHomePage ? '#faq' : '/#faq', label: 'FAQ' },
     { href: isHomePage ? '#about' : '/#about', label: 'Tentang' },
@@ -171,7 +173,10 @@ export function LandingNav({ promo: propPromo }) {
         {/* Desktop links */}
         <div className="hidden md:flex items-center gap-1.5">
           {navLinks.map((item) => {
-            const isActive = item.isRoute && location.pathname === item.href;
+            const isActive = item.isRoute && (
+              location.pathname === item.href ||
+              location.pathname.startsWith(`${item.href}/`)
+            );
             if (item.isRoute) {
               return (
                 <Link
@@ -243,7 +248,7 @@ export function LandingNav({ promo: propPromo }) {
                   to={item.href}
                   onClick={() => setMobileOpen(false)}
                   className={`py-2 text-base font-semibold ${
-                    location.pathname === item.href
+                    location.pathname === item.href || location.pathname.startsWith(`${item.href}/`)
                       ? 'text-blue-600 dark:text-blue-400 font-bold'
                       : 'text-slate-700 dark:text-slate-300'
                   }`}
@@ -463,7 +468,7 @@ export default function LandingPage() {
     );
   }
 
-  const { hero, promo, stats, features, testimonials, programs } = data || {};
+  const { hero, promo, stats, features, testimonials, programs, news } = data || {};
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -921,6 +926,84 @@ export default function LandingPage() {
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── BERITA TERKINI ── */}
+      {news && news.length > 0 && (
+        <section id="berita" className="py-24 px-6 border-t border-slate-200/60 dark:border-slate-800/60 scroll-mt-20">
+          <div className="max-w-6xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+              <div>
+                <Badge color="blue" className="mb-4">Berita Terkini</Badge>
+                <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 mb-2">
+                  Informasi Terkini
+                </h2>
+                <p className="text-slate-600 dark:text-slate-400 max-w-xl">
+                  Update seputar UTBK-SNBT, tips belajar, program terbaru, dan kisah inspiratif dari SkorPluss.
+                </p>
+              </div>
+              <Link to="/berita" className="shrink-0">
+                <Button variant="ghost" size="sm">Lihat Semua Berita →</Button>
+              </Link>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+              {news.slice(0, 3).map((item) => {
+                const safeCover = getSafeImageUrl(item.cover_image);
+                return (
+                  <Link
+                    key={item.id}
+                    to={`/berita/${item.slug}`}
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col shadow-sm hover:shadow-xl hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 hover:-translate-y-1 group no-underline text-inherit"
+                  >
+                    <div className="aspect-video bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0">
+                      {safeCover ? (
+                        <img
+                          src={safeCover}
+                          alt={item.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-blue-600/15 via-indigo-500/10 to-violet-600/20 flex flex-col items-center justify-center p-4 text-center">
+                          <span className="text-4xl mb-1.5">📰</span>
+                          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                            Berita SkorPluss
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-6 flex-1 flex flex-col">
+                      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-2.5">
+                        <span className="font-semibold text-blue-600 dark:text-blue-400">
+                          {formatNewsDate(item.published_at)}
+                        </span>
+                        {item.author?.name && (
+                          <>
+                            <span>•</span>
+                            <span className="truncate">{item.author.name}</span>
+                          </>
+                        )}
+                      </div>
+                      <h3 className="font-bold text-lg text-slate-900 dark:text-slate-100 line-clamp-2 mb-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                        {item.title}
+                      </h3>
+                      {item.excerpt && (
+                        <p className="text-sm text-slate-600 dark:text-slate-400 line-clamp-3 leading-relaxed mb-4 flex-1">
+                          {item.excerpt}
+                        </p>
+                      )}
+                      <div className="pt-3 mt-auto border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-blue-600 dark:text-blue-400">
+                        <span>Baca Selengkapnya</span>
+                        <span className="group-hover:translate-x-1 transition-transform">→</span>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         </section>

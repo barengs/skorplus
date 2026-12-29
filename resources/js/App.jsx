@@ -6,6 +6,7 @@ import { fetchMe, fetchSettings, logoutUser } from './features/auth/authSlice';
 // Pages
 import LandingPage from './components/pages/Landing';
 import CoursesPage, { CourseDetailPage } from './components/pages/Courses';
+import NewsPage, { NewsDetailPage } from './components/pages/News';
 import ProgramDetailPage from './components/pages/Program';
 import LoginPage from './components/pages/Login';
 import RegisterPage from './components/pages/Register';
@@ -17,6 +18,7 @@ import AdminLandingPage from './components/pages/Admin/Landing';
 import AdminUsersPage from './components/pages/Admin/Users';
 import AdminClassLevelsPage from './components/pages/Admin/ClassLevels';
 import AdminTopCampusesPage from './components/pages/Admin/TopCampuses';
+import AdminNewsPage, { AdminNewsFormPage } from './components/pages/Admin/News';
 import AdminLiveChatPage from './components/pages/Admin/LiveChat';
 import LiveChatWidget from './components/organisms/LiveChatWidget';
 import AdminElearningPage, { AdminElearningCurriculumPage } from './components/pages/Admin/Elearning';
@@ -86,6 +88,8 @@ export default function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/kursus" element={<CoursesPage />} />
       <Route path="/kursus/:slug" element={<CourseDetailPage />} />
+      <Route path="/berita" element={<NewsPage />} />
+      <Route path="/berita/:slug" element={<NewsDetailPage />} />
       <Route path="/program/:slug" element={<ProgramDetailPage />} />
 
       {/* Guest routes */}
@@ -106,6 +110,9 @@ export default function App() {
       <Route path="/admin/users" element={<PrivateRoute><AdminUsersPage /></PrivateRoute>} />
       <Route path="/admin/class-levels" element={<PrivateRoute><AdminClassLevelsPage /></PrivateRoute>} />
       <Route path="/admin/top-campuses" element={<PrivateRoute><AdminTopCampusesPage /></PrivateRoute>} />
+      <Route path="/admin/news" element={<PrivateRoute><AdminNewsPage /></PrivateRoute>} />
+      <Route path="/admin/news/create" element={<PrivateRoute><AdminNewsFormPage /></PrivateRoute>} />
+      <Route path="/admin/news/:id/edit" element={<PrivateRoute><AdminNewsFormPage /></PrivateRoute>} />
       <Route path="/admin/live-chat" element={<PrivateRoute><AdminLiveChatPage /></PrivateRoute>} />
       <Route path="/admin/users/:id" element={<PrivateRoute><AdminUserDetailPage /></PrivateRoute>} />
       <Route path="/admin/elearning" element={<PrivateRoute><AdminElearningPage /></PrivateRoute>} />

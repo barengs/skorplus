@@ -41,6 +41,7 @@ export default function CbtPage() {
     violationCount = 0,
     isViolationForceSubmitted = false,
     lastViolationMessage = null,
+    sessionDeadlineMs = null,
     pendingAnswers = {},
     syncStatus = 'idle',
     submitError = null,
@@ -62,6 +63,7 @@ export default function CbtPage() {
 
   const submittingRef = useRef(false);
   const suppressViolationRef = useRef(false);
+  const lastViolationSentRef = useRef(0);
   const answersRef = useRef(answers);
   const currentSessionRef = useRef(currentSession);
   const pendingAnswersRef = useRef(pendingAnswers);
@@ -77,6 +79,16 @@ export default function CbtPage() {
   useEffect(() => {
     pendingAnswersRef.current = pendingAnswers;
   }, [pendingAnswers]);
+
+  useEffect(() => {
+    setIsFrozen(false);
+    setShowFrozenModal(false);
+    setShowViolationWarning(false);
+    setGraceTimeLeft(60);
+    setAutoSubmitPendingRetry(false);
+    suppressViolationRef.current = false;
+    lastViolationSentRef.current = 0;
+  }, [currentSession?.id]);
 
   // Full Screen & Anti-Cheat States
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -158,6 +170,30 @@ export default function CbtPage() {
   useEffect(() => {
     if (!currentSession || isFrozen || result || !currentSession.id) return;
 
+    const canRecordViolation = () => {
+      if (
+        submitting ||
+        submittingRef.current ||
+        suppressViolationRef.current ||
+        result ||
+        isFrozen ||
+        showSubmitModal ||
+        showCancelModal ||
+        showFullscreenPrompt ||
+        showViolationWarning
+      ) {
+        return false;
+      }
+
+      const nowMs = Date.now();
+      if (nowMs - lastViolationSentRef.current < 5000) {
+        return false;
+      }
+
+      lastViolationSentRef.current = nowMs;
+      return true;
+    };
+
     // A. Deteksi keluar dari Fullscreen
     const handleFullscreenChange = () => {
       const isNowFullscreen = !!(
@@ -169,7 +205,7 @@ export default function CbtPage() {
 
       setIsFullscreen(isNowFullscreen);
 
-      if (!isNowFullscreen && !submitting && !submittingRef.current && !suppressViolationRef.current && !result && !isFrozen) {
+      if (!isNowFullscreen && canRecordViolation()) {
         setViolationReason('Anda keluar dari mode Layar Penuh. Seluruh lembar soal ditutup demi integritas ujian.');
         setShowViolationWarning(true);
         dispatch(recordViolation({
@@ -182,7 +218,7 @@ export default function CbtPage() {
 
     // B. Deteksi pindah tab / browser minimize (Visibility Change)
     const handleVisibilityChange = () => {
-      if (document.hidden && !submitting && !result && !isFrozen) {
+      if (document.hidden && canRecordViolation()) {
         setViolationReason('Anda terdeteksi beralih ke tab atau aplikasi lain. Seluruh lembar soal ditutup demi integritas ujian.');
         setShowViolationWarning(true);
         dispatch(recordViolation({
@@ -195,7 +231,7 @@ export default function CbtPage() {
 
     // C. Deteksi fokus kursor/layar hilang (Window Blur / Alt+Tab / Klik Screen Lain)
     const handleWindowBlur = () => {
-      if (!submitting && !result && !isFrozen) {
+      if (canRecordViolation()) {
         setViolationReason('Kursor atau fokus berpindah ke aplikasi lain / screen lain. Lembar soal ditutup demi integritas ujian.');
         setShowViolationWarning(true);
         dispatch(recordViolation({
@@ -217,7 +253,7 @@ export default function CbtPage() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
     };
-  }, [currentSession?.id, isFrozen, result, submitting, dispatch]);
+  }, [currentSession?.id, isFrozen, result, submitting, showSubmitModal, showCancelModal, showFullscreenPrompt, showViolationWarning, dispatch]);
 
   const handleStartExam = async () => {
     if (!selectedType) return;
@@ -288,12 +324,17 @@ export default function CbtPage() {
     return isNaN(parsed) ? Date.now() : parsed;
   };
 
-  const elapsedSeconds = currentSession?.started_at
-    ? Math.floor((Date.now() - parseTimestamp(currentSession.started_at)) / 1000)
-    : 0;
   const durationSeconds = Number(currentSession?.duration_seconds) || 5400;
   const totalRemainingSeconds = currentSession
-    ? Math.max(0, durationSeconds - elapsedSeconds)
+    ? sessionDeadlineMs !== null
+      ? Math.max(0, Math.min(durationSeconds, Math.ceil((sessionDeadlineMs - Date.now()) / 1000)))
+      : Math.max(
+          0,
+          Math.min(
+            durationSeconds,
+            durationSeconds - Math.max(0, currentSession?.started_at ? Math.floor((Date.now() - parseTimestamp(currentSession.started_at)) / 1000) : 0)
+          )
+        )
     : 0;
   const isTimeExpired = currentSession ? totalRemainingSeconds <= 0 : false;
   const isExamFrozen = isFrozen || isTimeExpired;
@@ -409,7 +450,7 @@ export default function CbtPage() {
   useEffect(() => {
     if (!currentSession || !isExamFrozen || result) return;
 
-    const overtime = Math.max(0, elapsedSeconds - durationSeconds);
+    const overtime = sessionDeadlineMs !== null ? Math.max(0, Math.floor((Date.now() - sessionDeadlineMs) / 1000)) : 0;
     const initialGrace = Math.max(0, 60 - overtime);
     setGraceTimeLeft(initialGrace);
     setShowFrozenModal(true);
@@ -437,7 +478,7 @@ export default function CbtPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [currentSession?.id, isExamFrozen, result, performSubmit]);
+  }, [currentSession?.id, isExamFrozen, result, performSubmit, sessionDeadlineMs]);
 
   // Per-Question Timer effect
   useEffect(() => {
