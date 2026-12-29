@@ -592,45 +592,20 @@ class AdminReportDashboardController extends Controller
 
             // Status Tindak Lanjut
             $hasData = ($lastCbt !== null || $studentProgList->isNotEmpty() || $lastEnroll !== null);
-
-            if (! $hasData) {
-                $statusKey = 'belum_mulai';
-                $statusLabel = 'Belum Ada Aktivitas';
-                $badgeColor = 'slate';
-                $urgency = 'medium';
-                $actionTitle = 'Kirim Pengingat Memulai Belajar';
-                $actionDetail = 'Siswa belum memulai pengerjaan tryout CBT atau materi e-learning. Berikan dorongan belajar.';
-            } elseif (($predictedUtbk !== null && $predictedUtbk < 480) || ($bktMastery !== null && $bktMastery < 50) || ($lastScore !== null && $lastScore < 55)) {
-                $statusKey = 'perlu_tindak_lanjut';
-                $statusLabel = 'Perlu Intervensi Segera';
-                $badgeColor = 'rose';
-                $urgency = 'high';
-                $actionTitle = 'Jadwalkan Klinik Belajar & Remedial';
-                $focusArea = $weakSubtest ?: ($weakTopic ?: 'materi dasar');
-                $actionDetail = "Hasil evaluasi menunjukkan ketertinggalan pada area {$focusArea}. Segera jadwalkan klinik belajar/pendampingan.";
-            } elseif (($predictedUtbk !== null && $predictedUtbk < 580) || ($bktMastery !== null && $bktMastery < 70)) {
-                $statusKey = 'butuh_penguatan';
-                $statusLabel = 'Butuh Penguatan Materi';
-                $badgeColor = 'amber';
-                $urgency = 'medium';
-                $actionTitle = 'Berikan Bank Soal Tambahan & Pendalaman';
-                $focusArea = $weakSubtest ?: ($weakTopic ?: 'topik terkait');
-                $actionDetail = "Kemampuan siswa berada di batas rata-rata. Perlu penguatan pada {$focusArea} untuk meningkatkan daya saing.";
-            } elseif (($predictedUtbk !== null && $predictedUtbk >= 680) && ($bktMastery === null || $bktMastery >= 80)) {
-                $statusKey = 'mastered';
-                $statusLabel = 'Siap Top PTN (Mastered)';
-                $badgeColor = 'emerald';
-                $urgency = 'low';
-                $actionTitle = 'Pengayaan Soal HOTS & Konsultasi Jurusan';
-                $actionDetail = 'Kemampuan siswa sangat tinggi. Arahkan pada pengayaan soal HOTS dan pemantapan pilihan jurusan top PTN.';
-            } else {
-                $statusKey = 'kompetitif';
-                $statusLabel = 'Kompetitif (Siap Seleksi)';
-                $badgeColor = 'blue';
-                $urgency = 'low';
-                $actionTitle = 'Simulasi Tryout Berwaktu & Target Skor';
-                $actionDetail = 'Kemampuan siswa stabil di atas rata-rata nasional. Pertahankan konsistensi dengan simulasi tryout berwaktu.';
-            }
+            $followUp = self::classifyStudentReadiness(
+                hasData: $hasData,
+                predictedUtbk: $predictedUtbk,
+                bktMastery: $bktMastery,
+                lastScore: $lastScore !== null ? (float) $lastScore : null,
+                weakSubtest: $weakSubtest,
+                weakTopic: $weakTopic,
+            );
+            $statusKey = $followUp['status_key'];
+            $statusLabel = $followUp['status_label'];
+            $badgeColor = $followUp['badge_color'];
+            $urgency = $followUp['urgency'];
+            $actionTitle = $followUp['action_title'];
+            $actionDetail = $followUp['action_detail'];
 
             // Nomor telepon untuk WhatsApp
             $rawPhone = $student->studentProfile?->phone ?? $student->profile?->phone ?? $student->phone;
@@ -694,5 +669,84 @@ class AdminReportDashboardController extends Controller
                 ],
             ];
         })->values();
+    }
+
+    /**
+     * Classify student readiness and generate actionable follow-up recommendation.
+     * Reused across school learning reports and individual student reports.
+     *
+     * @return array{
+     *   status_key: string,
+     *   status_label: string,
+     *   badge_color: string,
+     *   urgency: string,
+     *   action_title: string,
+     *   action_detail: string
+     * }
+     */
+    public static function classifyStudentReadiness(
+        bool $hasData,
+        ?int $predictedUtbk,
+        ?float $bktMastery,
+        ?float $lastScore,
+        ?string $weakSubtest = null,
+        ?string $weakTopic = null,
+    ): array {
+        if (! $hasData) {
+            return [
+                'status_key' => 'belum_mulai',
+                'status_label' => 'Belum Ada Aktivitas',
+                'badge_color' => 'slate',
+                'urgency' => 'medium',
+                'action_title' => 'Kirim Pengingat Memulai Belajar',
+                'action_detail' => 'Siswa belum memulai pengerjaan tryout CBT atau materi e-learning. Berikan dorongan belajar.',
+            ];
+        }
+
+        if (($predictedUtbk !== null && $predictedUtbk < 480) || ($bktMastery !== null && $bktMastery < 50) || ($lastScore !== null && $lastScore < 55)) {
+            $focusArea = $weakSubtest ?: ($weakTopic ?: 'materi dasar');
+
+            return [
+                'status_key' => 'perlu_tindak_lanjut',
+                'status_label' => 'Perlu Intervensi Segera',
+                'badge_color' => 'rose',
+                'urgency' => 'high',
+                'action_title' => 'Jadwalkan Klinik Belajar & Remedial',
+                'action_detail' => "Hasil evaluasi menunjukkan ketertinggalan pada area {$focusArea}. Segera jadwalkan klinik belajar/pendampingan.",
+            ];
+        }
+
+        if (($predictedUtbk !== null && $predictedUtbk < 580) || ($bktMastery !== null && $bktMastery < 70)) {
+            $focusArea = $weakSubtest ?: ($weakTopic ?: 'topik terkait');
+
+            return [
+                'status_key' => 'butuh_penguatan',
+                'status_label' => 'Butuh Penguatan Materi',
+                'badge_color' => 'amber',
+                'urgency' => 'medium',
+                'action_title' => 'Berikan Bank Soal Tambahan & Pendalaman',
+                'action_detail' => "Kemampuan siswa berada di batas rata-rata. Perlu penguatan pada {$focusArea} untuk meningkatkan daya saing.",
+            ];
+        }
+
+        if (($predictedUtbk !== null && $predictedUtbk >= 680) && ($bktMastery === null || $bktMastery >= 80)) {
+            return [
+                'status_key' => 'mastered',
+                'status_label' => 'Siap Top PTN (Mastered)',
+                'badge_color' => 'emerald',
+                'urgency' => 'low',
+                'action_title' => 'Pengayaan Soal HOTS & Konsultasi Jurusan',
+                'action_detail' => 'Kemampuan siswa sangat tinggi. Arahkan pada pengayaan soal HOTS dan pemantapan pilihan jurusan top PTN.',
+            ];
+        }
+
+        return [
+            'status_key' => 'kompetitif',
+            'status_label' => 'Kompetitif (Siap Seleksi)',
+            'badge_color' => 'blue',
+            'urgency' => 'low',
+            'action_title' => 'Simulasi Tryout Berwaktu & Target Skor',
+            'action_detail' => 'Kemampuan siswa stabil di atas rata-rata nasional. Pertahankan konsistensi dengan simulasi tryout berwaktu.',
+        ];
     }
 }

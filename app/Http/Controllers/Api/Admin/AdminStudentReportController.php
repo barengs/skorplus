@@ -96,7 +96,79 @@ class AdminStudentReportController extends Controller
 
         // Evaluasi Machine Learning: BKT (Knowledge Tracing) & IRT (Rasch Model)
         $bktAnalytics = app(KnowledgeTracingService::class)->getStudentTopicMastery($user);
-        $irtAnalytics = app(ItemResponseTheoryService::class)->getStudentIrtSummary($user);
+        $irtService = app(ItemResponseTheoryService::class);
+        $irtAnalytics = $irtService->getStudentIrtSummary($user);
+
+        // Ringkasan Hasil Evaluasi UTBK (selaras dengan Laporan Pembelajaran Sekolah)
+        $lastSession = $sessions->first();
+        $lastScore = $lastSession?->score;
+        $hasCbtData = $sessions->isNotEmpty();
+        $hasBktData = ! empty($bktAnalytics['modules']);
+
+        $predictedUtbk = null;
+        if ($hasCbtData) {
+            if ($irtAnalytics['avg_utbk_score'] > 0) {
+                $predictedUtbk = (int) $irtAnalytics['avg_utbk_score'];
+            } elseif ($lastScore !== null) {
+                $predictedUtbk = $irtService->thetaToUtbkScore((float) round(($lastScore - 50) / 15, 2));
+            }
+        }
+
+        $bktMasteryValue = $hasBktData ? (float) ($bktAnalytics['overall_mastery_percentage'] ?? 0) : null;
+        $bktStatusLabel = match (true) {
+            $bktMasteryValue === null => 'Belum Ada Kuis',
+            $bktMasteryValue >= 80 => 'Sangat Menguasai',
+            $bktMasteryValue >= 60 => 'Cukup Baik',
+            $bktMasteryValue >= 40 => 'Perlu Penguatan',
+            default => 'Butuh Remedial',
+        };
+
+        $weakSubtest = $lastSession?->weaknesses[0] ?? null;
+        $strongSubtest = $lastSession?->strengths[0] ?? null;
+        $weakTopic = $bktAnalytics['needs_attention'][0] ?? null;
+
+        $followUp = AdminReportDashboardController::classifyStudentReadiness(
+            hasData: ($hasCbtData || $hasBktData || $enrollments->isNotEmpty()),
+            predictedUtbk: $predictedUtbk,
+            bktMastery: $bktMasteryValue,
+            lastScore: $lastScore !== null ? (float) $lastScore : null,
+            weakSubtest: $weakSubtest,
+            weakTopic: $weakTopic,
+        );
+
+        $subtestStatsByName = $subtestStats->keyBy('subtest');
+        $utbkSubtestScores = collect($irtAnalytics['subtest_radar'] ?? [])->map(function (array $row) use ($subtestStatsByName): array {
+            $name = (string) ($row['subtest'] ?? 'Umum');
+            $stat = $subtestStatsByName->get($name);
+
+            return [
+                'subtest' => $name,
+                'predicted_score' => (int) ($row['predicted_score'] ?? 0),
+                'theta' => (float) ($row['theta'] ?? 0),
+                'correct' => $stat ? (int) $stat['correct'] : null,
+                'total' => $stat ? (int) $stat['total'] : null,
+                'accuracy' => $stat ? (float) $stat['accuracy'] : null,
+            ];
+        })->values();
+
+        $utbkEvaluation = [
+            'has_data' => $hasCbtData,
+            'predicted_utbk_score' => $predictedUtbk,
+            'highest_utbk_score' => $hasCbtData ? (int) $irtAnalytics['highest_utbk_score'] : null,
+            'latest_utbk_score' => $hasCbtData ? (int) $irtAnalytics['latest_utbk_score'] : null,
+            'last_cbt_score' => $lastScore,
+            'last_cbt_title' => $lastSession ? ($lastSession->exam?->title ?? $lastSession->exam_title ?? 'Ujian CBT') : null,
+            'theta' => $predictedUtbk !== null ? round(($predictedUtbk - 500) / 115, 2) : null,
+            'ability_tier' => $irtAnalytics['ability_tier'],
+            'total_sessions' => $sessions->count(),
+            'bkt_mastery_percentage' => $bktMasteryValue,
+            'bkt_status_label' => $bktStatusLabel,
+            'weak_subtest' => $weakSubtest,
+            'strong_subtest' => $strongSubtest,
+            'weak_topic' => $weakTopic,
+            'subtest_scores' => $utbkSubtestScores,
+            'follow_up' => $followUp,
+        ];
 
         return response()->json([
             'student' => [
@@ -133,6 +205,7 @@ class AdminStudentReportController extends Controller
             'subtest_stats' => $subtestStats,
             'bkt_analytics' => $bktAnalytics,
             'irt_analytics' => $irtAnalytics,
+            'utbk_evaluation' => $utbkEvaluation,
             'exam_history' => $sessions->map(function ($s) {
                 $passing = $s->exam?->passing_score ?? 70;
 

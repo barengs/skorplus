@@ -306,7 +306,50 @@ const printDocumentHtml = (htmlContent) => {
 export const printStudentReportPDF = (report) => {
   if (!report) return;
 
-  const { student = {}, summary = {}, subtest_stats = [], exam_history = [], learning_progress = [] } = report;
+  const {
+    student = {},
+    summary = {},
+    subtest_stats = [],
+    exam_history = [],
+    learning_progress = [],
+    bkt_analytics = {},
+    irt_analytics = {},
+    utbk_evaluation = null,
+  } = report;
+
+  const utbkEval = utbk_evaluation || {
+    has_data: (exam_history.length > 0 || (irt_analytics?.total_sessions || 0) > 0),
+    predicted_utbk_score: (exam_history.length > 0 && summary.predicted_utbk_score > 0) ? summary.predicted_utbk_score : null,
+    highest_utbk_score: (exam_history.length > 0 && irt_analytics?.highest_utbk_score > 0) ? irt_analytics.highest_utbk_score : null,
+    last_cbt_score: exam_history[0]?.score ?? null,
+    theta: exam_history.length > 0 ? (irt_analytics?.avg_theta ?? summary.avg_theta ?? null) : null,
+    ability_tier: irt_analytics?.ability_tier || summary.ability_tier || {},
+    bkt_mastery_percentage: (bkt_analytics?.modules?.length > 0) ? (bkt_analytics?.overall_mastery_percentage ?? summary.bkt_mastery_percentage ?? null) : null,
+    bkt_status_label: (bkt_analytics?.modules?.length > 0) ? 'Terekam' : 'Belum Ada Kuis',
+    weak_subtest: exam_history[0]?.weak_subtests?.[0] ?? null,
+    strong_subtest: exam_history[0]?.correct_subtests?.[0] ?? null,
+    weak_topic: bkt_analytics?.needs_attention?.[0] ?? null,
+    subtest_scores: irt_analytics?.subtest_radar || [],
+    follow_up: {
+      status_key: exam_history.length > 0 ? 'kompetitif' : 'belum_mulai',
+      status_label: exam_history.length > 0 ? 'Kompetitif (Siap Seleksi)' : 'Belum Ada Aktivitas',
+      badge_color: exam_history.length > 0 ? 'blue' : 'slate',
+      action_title: exam_history.length > 0 ? 'Simulasi Tryout Berwaktu & Target Skor' : 'Kirim Pengingat Memulai Belajar',
+      action_detail: exam_history.length > 0
+        ? 'Pertahankan konsistensi latihan soal dan evaluasi subtes secara berkala.'
+        : 'Siswa belum memulai pengerjaan tryout CBT atau materi e-learning.',
+    },
+  };
+  const utbkFollowUp = utbkEval.follow_up || {};
+  const utbkStatusBadgeClass = utbkFollowUp.status_key === 'perlu_tindak_lanjut'
+    ? 'badge-rose'
+    : (utbkFollowUp.status_key === 'mastered'
+      ? 'badge-emerald'
+      : (utbkFollowUp.status_key === 'butuh_penguatan'
+        ? 'badge-amber'
+        : (utbkFollowUp.status_key === 'kompetitif' ? 'badge-blue' : 'badge-slate')));
+  const utbkSubtests = Array.isArray(utbkEval.subtest_scores) ? utbkEval.subtest_scores : [];
+  const hasUtbkSectionData = utbkEval.has_data || utbkEval.bkt_mastery_percentage !== null;
   const printDate = new Date().toLocaleDateString('id-ID', {
     day: 'numeric',
     month: 'long',
@@ -490,6 +533,106 @@ export const printStudentReportPDF = (report) => {
             `}
           </tbody>
         </table>
+
+        <!-- Hasil Evaluasi UTBK -->
+        <div class="section-title">IV. Hasil Evaluasi UTBK</div>
+        <p style="font-size: 8pt; color: #64748b; margin: -6px 0 10px 8px;">
+          Analisis Berbasis Item Response Theory (IRT) &amp; Bayesian Knowledge Tracing (BKT)
+        </p>
+
+        ${hasUtbkSectionData ? `
+          <div class="kpi-grid avoid-break" style="grid-template-columns: repeat(4, 1fr);">
+            <div class="kpi-card">
+              <div class="kpi-num" style="color: #4f46e5;">${utbkEval.predicted_utbk_score ? `${utbkEval.predicted_utbk_score} pts` : '-'}</div>
+              <div class="kpi-label">Prediksi UTBK (IRT)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-num">${utbkEval.theta !== null && utbkEval.theta !== undefined ? `${utbkEval.theta > 0 ? '+' : ''}${utbkEval.theta}` : '-'}</div>
+              <div class="kpi-label">Kemampuan Laten (θ)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-num" style="color: ${utbkEval.bkt_mastery_percentage !== null && utbkEval.bkt_mastery_percentage >= 70 ? '#059669' : '#d97706'};">${utbkEval.bkt_mastery_percentage !== null && utbkEval.bkt_mastery_percentage !== undefined ? `${utbkEval.bkt_mastery_percentage}%` : '-'}</div>
+              <div class="kpi-label">Penguasaan Materi (BKT)</div>
+            </div>
+            <div class="kpi-card">
+              <div style="margin-bottom: 3px;"><span class="badge ${utbkStatusBadgeClass}">${utbkFollowUp.status_label || 'Belum Ada Aktivitas'}</span></div>
+              <div class="kpi-label">Klasifikasi Kesiapan</div>
+            </div>
+          </div>
+
+          <table class="data-table avoid-break">
+            <thead>
+              <tr>
+                <th style="width: 18%;" class="text-center">Prediksi UTBK (IRT)</th>
+                <th style="width: 14%;" class="text-center">BKT Mastery</th>
+                <th style="width: 22%;">Klasifikasi Kesiapan</th>
+                <th style="width: 46%;">Rekomendasi Tindak Lanjut</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="text-center">
+                  ${utbkEval.predicted_utbk_score ? `
+                    <div class="font-bold" style="color: #4f46e5; font-size: 9.5pt;">${utbkEval.predicted_utbk_score} pts</div>
+                    <div style="font-size: 7pt; color: #64748b;">CBT: ${utbkEval.last_cbt_score ?? '-'} pts${utbkEval.highest_utbk_score > 0 ? ` · Maks: ${utbkEval.highest_utbk_score}` : ''}</div>
+                    ${utbkEval.weak_subtest ? `<div style="font-size: 7pt; color: #be123c; margin-top: 2px;">Perlu perhatian: ${utbkEval.weak_subtest}</div>` : ''}
+                  ` : '<span style="font-size: 7.5pt; color: #94a3b8; font-style: italic;">Belum ada tes</span>'}
+                </td>
+                <td class="text-center">
+                  ${utbkEval.bkt_mastery_percentage !== null && utbkEval.bkt_mastery_percentage !== undefined ? `
+                    <div class="font-bold" style="color: ${utbkEval.bkt_mastery_percentage >= 70 ? '#059669' : '#d97706'};">${utbkEval.bkt_mastery_percentage}%</div>
+                    <div style="font-size: 7pt; color: #64748b;">${utbkEval.bkt_status_label || 'Terekam'}</div>
+                    ${utbkEval.weak_topic ? `<div style="font-size: 7pt; color: #b45309; margin-top: 2px;">${utbkEval.weak_topic}</div>` : ''}
+                  ` : '<span style="font-size: 7.5pt; color: #94a3b8; font-style: italic;">Belum ada kuis</span>'}
+                </td>
+                <td>
+                  <span class="badge ${utbkStatusBadgeClass}">${utbkFollowUp.status_label || 'Belum Ada Aktivitas'}</span>
+                  ${utbkEval.ability_tier?.label ? `<div style="font-size: 7pt; color: #64748b; margin-top: 3px;">${utbkEval.ability_tier.label}</div>` : ''}
+                  ${utbkEval.strong_subtest ? `<div style="font-size: 7pt; color: #059669; margin-top: 2px;">Unggul: ${utbkEval.strong_subtest}</div>` : ''}
+                </td>
+                <td style="font-size: 7.5pt; color: #334155; line-height: 1.4;">
+                  <div class="font-bold" style="margin-bottom: 2px;">${utbkFollowUp.action_title || 'Tindak Lanjut Belajar'}</div>
+                  <div>${utbkFollowUp.action_detail || '-'}</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          ${utbkSubtests.length > 0 ? `
+            <table class="data-table avoid-break">
+              <thead>
+                <tr>
+                  <th style="width: 6%;" class="text-center">No</th>
+                  <th style="width: 44%;">Subtes Evaluasi UTBK</th>
+                  <th style="width: 18%;" class="text-center">Skor IRT (UTBK)</th>
+                  <th style="width: 14%;" class="text-center">Theta (θ)</th>
+                  <th style="width: 18%;" class="text-center">Akurasi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${utbkSubtests.map((st, idx) => `
+                  <tr>
+                    <td class="text-center">${idx + 1}</td>
+                    <td class="font-bold">${st.subtest}</td>
+                    <td class="text-center font-bold" style="color: ${Number(st.predicted_score) >= 650 ? '#059669' : (Number(st.predicted_score) >= 500 ? '#4f46e5' : '#be123c')};">${st.predicted_score ?? '-'} pts</td>
+                    <td class="text-center">${Number(st.theta) > 0 ? '+' : ''}${st.theta ?? 0}</td>
+                    <td class="text-center">${st.accuracy !== null && st.accuracy !== undefined ? `${st.accuracy}%` : '-'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+        ` : `
+          <table class="data-table avoid-break">
+            <tbody>
+              <tr>
+                <td class="text-center" style="color: #64748b; padding: 14px;">
+                  Belum ada data evaluasi UTBK untuk siswa ini.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        `}
 
         <!-- Signatures -->
         <div class="signature-section avoid-break">
