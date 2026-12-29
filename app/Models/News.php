@@ -90,4 +90,31 @@ class News extends Model
 
         return $slug;
     }
+
+    /**
+     * Generate a clean plain-text excerpt containing at most $maxWords words from HTML content.
+     */
+    public static function generateExcerptFromContent(?string $content, int $maxWords = 200): string
+    {
+        if ($content === null || trim($content) === '') {
+            return '';
+        }
+
+        $spaced = preg_replace('/<\/?(p|div|br|li|h[1-6]|blockquote|tr|td|th|ul|ol|hr)[^>]*>/i', ' ', $content) ?? $content;
+        $decoded = html_entity_decode(strip_tags($spaced), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $normalized = preg_replace('/[\s\x{00A0}\x{200B}]+/u', ' ', $decoded) ?? $decoded;
+        $normalized = trim($normalized);
+
+        if ($normalized === '') {
+            return '';
+        }
+
+        $words = preg_split('/\s+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if (count($words) <= $maxWords) {
+            return implode(' ', $words);
+        }
+
+        return implode(' ', array_slice($words, 0, $maxWords));
+    }
 }

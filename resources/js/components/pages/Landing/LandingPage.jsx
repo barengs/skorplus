@@ -939,7 +939,7 @@ export default function LandingPage() {
               <div>
                 <Badge color="blue" className="mb-4">Berita Terkini</Badge>
                 <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 mb-2">
-                  Informasi &amp; Artikel Terbaru
+                  Informasi Terkini
                 </h2>
                 <p className="text-slate-600 dark:text-slate-400 max-w-xl">
                   Update seputar UTBK-SNBT, tips belajar, program terbaru, dan kisah inspiratif dari SkorPluss.

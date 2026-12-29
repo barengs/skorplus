@@ -121,6 +121,50 @@ class NewsCmsTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'DELETE_NEWS']);
     }
 
+    public function test_excerpt_is_auto_generated_from_first_200_words_of_clean_content_on_store_and_update(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $token = auth('api')->login($admin);
+
+        $words = array_map(fn (int $i): string => "kata{$i}", range(1, 240));
+        $htmlContent = '<p><strong>Halo&nbsp;dunia</strong> '
+            .implode(' ', array_slice($words, 0, 120))
+            .'</p><h3>Subjudul&amp;Info</h3><p>'
+            .implode(' ', array_slice($words, 120))
+            .'</p>';
+
+        $storeRes = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/admin/news', [
+                'title' => 'Uji Auto Excerpt Panjang',
+                'content' => $htmlContent,
+                'status' => 'published',
+            ]);
+
+        $storeRes->assertCreated();
+        $excerpt = (string) $storeRes->json('news.excerpt');
+
+        $this->assertNotSame('', $excerpt);
+        $this->assertStringNotContainsString('<p>', $excerpt);
+        $this->assertStringNotContainsString('&nbsp;', $excerpt);
+        $this->assertStringNotContainsString('&amp;', $excerpt);
+        $this->assertStringContainsString('Halo dunia', $excerpt);
+        $this->assertStringContainsString('Subjudul&Info', $excerpt);
+        $excerptWords = preg_split('/\s+/u', trim($excerpt), -1, PREG_SPLIT_NO_EMPTY);
+        $this->assertCount(200, $excerptWords);
+        $this->assertStringNotContainsString('kata240', $excerpt);
+
+        $newsId = $storeRes->json('news.id');
+
+        $updateRes = $this->withHeader('Authorization', "Bearer {$token}")
+            ->putJson("/api/admin/news/{$newsId}", [
+                'content' => '<p>Konten&nbsp;baru <strong>yang&amp;ringkas</strong> saja.</p>',
+            ]);
+
+        $updateRes->assertOk()
+            ->assertJsonPath('news.excerpt', 'Konten baru yang&ringkas saja.');
+    }
+
     public function test_public_endpoints_and_landing_only_expose_published_past_news(): void
     {
         $author = User::factory()->create(['name' => 'Redaksi SkorPluss']);

@@ -49,7 +49,6 @@ class AdminNewsController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255'],
-            'excerpt' => ['nullable', 'string', 'max:1000'],
             'content' => ['required', 'string'],
             'cover_image' => [
                 'nullable',
@@ -76,7 +75,7 @@ class AdminNewsController extends Controller
             'author_id' => $admin->id,
             'title' => trim($validated['title']),
             'slug' => News::resolveUniqueSlug($validated['title'], $validated['slug'] ?? null),
-            'excerpt' => isset($validated['excerpt']) ? trim($validated['excerpt']) : null,
+            'excerpt' => News::generateExcerptFromContent($validated['content'], 200),
             'content' => $validated['content'],
             'cover_image' => ! empty($validated['cover_image']) ? trim($validated['cover_image']) : null,
             'status' => $status,
@@ -116,7 +115,6 @@ class AdminNewsController extends Controller
         $validated = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255'],
-            'excerpt' => ['nullable', 'string', 'max:1000'],
             'content' => ['sometimes', 'required', 'string'],
             'cover_image' => [
                 'nullable',
@@ -134,6 +132,7 @@ class AdminNewsController extends Controller
 
         $title = isset($validated['title']) ? trim($validated['title']) : $news->title;
         $status = $validated['status'] ?? $news->status;
+        $content = $validated['content'] ?? $news->content;
 
         $slug = $news->slug;
         if (array_key_exists('slug', $validated) && $validated['slug'] !== null && trim($validated['slug']) !== '') {
@@ -155,10 +154,8 @@ class AdminNewsController extends Controller
         $news->update([
             'title' => $title,
             'slug' => $slug,
-            'excerpt' => array_key_exists('excerpt', $validated)
-                ? ($validated['excerpt'] !== null ? trim($validated['excerpt']) : null)
-                : $news->excerpt,
-            'content' => $validated['content'] ?? $news->content,
+            'excerpt' => News::generateExcerptFromContent($content, 200),
+            'content' => $content,
             'cover_image' => array_key_exists('cover_image', $validated)
                 ? (! empty($validated['cover_image']) ? trim($validated['cover_image']) : null)
                 : $news->cover_image,
