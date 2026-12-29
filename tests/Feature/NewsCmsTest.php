@@ -6,6 +6,7 @@ use App\Models\Menu;
 use App\Models\News;
 use App\Models\User;
 use Database\Seeders\MenuSeeder;
+use Database\Seeders\NewsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -215,5 +216,30 @@ class NewsCmsTest extends TestCase
 
         $newsMenu = Menu::where('path', '/admin/news')->firstOrFail();
         $this->assertTrue((bool) $newsMenu->roles()->where('name', 'admin')->first()?->pivot?->can_create);
+    }
+
+    public function test_news_seeder_is_idempotent_and_seeds_published_and_draft_articles(): void
+    {
+        $admin = User::factory()->create(['name' => 'Admin Berita']);
+        $admin->assignRole('admin');
+
+        $this->seed(NewsSeeder::class);
+        $this->seed(NewsSeeder::class);
+
+        $this->assertDatabaseCount('news', 5);
+        $this->assertSame(4, News::where('status', News::STATUS_PUBLISHED)->count());
+        $this->assertSame(1, News::where('status', News::STATUS_DRAFT)->whereNull('published_at')->count());
+        $this->assertSame(5, News::where('author_id', $admin->id)->count());
+
+        $publishedDates = News::latestPublished()->pluck('published_at')->map(fn ($date) => $date->getTimestamp())->all();
+        $this->assertCount(4, array_unique($publishedDates));
+
+        $this->getJson('/api/landing')
+            ->assertOk()
+            ->assertJsonCount(3, 'news');
+
+        $this->getJson('/api/news')
+            ->assertOk()
+            ->assertJsonPath('total', 4);
     }
 }
