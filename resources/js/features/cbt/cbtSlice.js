@@ -37,6 +37,28 @@ const clearBackupFromStorage = (sessionId) => {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const computeDeadlineMs = (session, serverRemainingSeconds) => {
+  const durationSeconds = Number(session?.duration_seconds) || 5400;
+  if (serverRemainingSeconds !== undefined && serverRemainingSeconds !== null && Number.isFinite(Number(serverRemainingSeconds))) {
+    const clamped = Math.max(0, Math.min(durationSeconds, Math.floor(Number(serverRemainingSeconds))));
+    return Date.now() + clamped * 1000;
+  }
+
+  if (session?.started_at) {
+    const raw = typeof session.started_at === 'string' && session.started_at.includes(' ') && !session.started_at.includes('T')
+      ? session.started_at.replace(' ', 'T')
+      : session.started_at;
+    const startedMs = new Date(raw).getTime();
+    if (!Number.isNaN(startedMs)) {
+      const elapsed = Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
+      const clamped = Math.max(0, Math.min(durationSeconds, durationSeconds - elapsed));
+      return Date.now() + clamped * 1000;
+    }
+  }
+
+  return Date.now() + durationSeconds * 1000;
+};
+
 const shouldRetryRequest = (err) => {
   if (!err?.response) return true;
   const status = err.response.status;
@@ -176,6 +198,7 @@ const cbtSlice = createSlice({
     isViolationForceSubmitted: false,
     lastViolationMessage: null,
     resumedRemainingSeconds: null,
+    sessionDeadlineMs: null,
     pendingAnswers: {},
     syncStatus: 'idle', // 'idle' | 'saving' | 'saved' | 'offline' | 'error'
     submitError: null,
@@ -212,6 +235,7 @@ const cbtSlice = createSlice({
       state.isViolationForceSubmitted = false;
       state.lastViolationMessage = null;
       state.resumedRemainingSeconds = null;
+      state.sessionDeadlineMs = null;
       state.pendingAnswers = {};
       state.syncStatus = 'idle';
       state.submitError = null;
@@ -262,6 +286,7 @@ const cbtSlice = createSlice({
           state.syncStatus = Object.keys(restoredPending).length > 0 ? 'offline' : 'saved';
           state.violationCount = action.payload.session?.violation_count || 0;
           state.resumedRemainingSeconds = action.payload.remaining_seconds;
+          state.sessionDeadlineMs = computeDeadlineMs(action.payload.session, action.payload.remaining_seconds);
         }
       })
       .addCase(fetchActiveSession.rejected, (state) => {
@@ -297,6 +322,7 @@ const cbtSlice = createSlice({
         if (action.payload.remaining_seconds !== undefined) {
           state.resumedRemainingSeconds = action.payload.remaining_seconds;
         }
+        state.sessionDeadlineMs = computeDeadlineMs(action.payload.session, action.payload.remaining_seconds);
       })
       .addCase(startSession.rejected, (state, action) => {
         state.loading = false;
@@ -340,6 +366,10 @@ const cbtSlice = createSlice({
         }
       })
       .addCase(recordViolation.fulfilled, (state, action) => {
+        if (action.payload.debounced) {
+          state.violationCount = action.payload.violation_count ?? state.violationCount;
+          return;
+        }
         state.violationCount = action.payload.violation_count ?? state.violationCount + 1;
         state.lastViolationMessage = action.payload.message;
         if (action.payload.force_submitted) {
@@ -368,6 +398,7 @@ const cbtSlice = createSlice({
         state.submitting = false;
         state.submitError = null;
         state.pendingAnswers = {};
+        state.sessionDeadlineMs = null;
         state.syncStatus = 'saved';
         state.result = action.payload;
       })
@@ -393,6 +424,7 @@ const cbtSlice = createSlice({
         state.violationCount = 0;
         state.isViolationForceSubmitted = false;
         state.resumedRemainingSeconds = null;
+        state.sessionDeadlineMs = null;
         state.pendingAnswers = {};
         state.syncStatus = 'idle';
         state.submitError = null;

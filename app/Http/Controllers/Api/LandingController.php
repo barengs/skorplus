@@ -8,6 +8,7 @@ use App\Models\Feature;
 use App\Models\LandingHero;
 use App\Models\LandingPromo;
 use App\Models\LearningPackage;
+use App\Models\News;
 use App\Models\Program;
 use App\Models\Review;
 use App\Models\SchoolLearningPackage;
@@ -105,6 +106,20 @@ class LandingController extends Controller
             'programs' => Program::with(['courses' => function ($q) {
                 $q->where('is_active', true)->orderBy('sort_order');
             }])->where('is_active', true)->orderBy('sort_order')->get(),
+            'news' => News::latestPublished()
+                ->with('author:id,name')
+                ->select([
+                    'id',
+                    'author_id',
+                    'title',
+                    'slug',
+                    'excerpt',
+                    'cover_image',
+                    'status',
+                    'published_at',
+                ])
+                ->take(3)
+                ->get(),
         ]);
     }
 

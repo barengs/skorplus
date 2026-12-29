@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Admin\AdminExamQuestionController;
 use App\Http\Controllers\Api\Admin\AdminExamTypeController;
 use App\Http\Controllers\Api\Admin\AdminLiveChatController;
 use App\Http\Controllers\Api\Admin\AdminModuleLessonController;
+use App\Http\Controllers\Api\Admin\AdminNewsController;
 use App\Http\Controllers\Api\Admin\AdminReportController;
 use App\Http\Controllers\Api\Admin\AdminReportDashboardController;
 use App\Http\Controllers\Api\Admin\AdminRoleController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\Api\ForumController;
 use App\Http\Controllers\Api\LandingController;
 use App\Http\Controllers\Api\LearningPackageController;
 use App\Http\Controllers\Api\LiveChatController;
+use App\Http\Controllers\Api\NewsController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SchoolAdmin\SchoolProfileController;
 use App\Http\Controllers\Api\SchoolAdmin\StudentController;
@@ -54,6 +56,8 @@ Route::get('programs/{slug}/reviews', [ReviewController::class, 'programReviews'
 Route::get('schools/public', [AdminSchoolController::class, 'publicList']);
 Route::get('class-levels', [AdminClassLevelController::class, 'publicList']);
 Route::get('top-campuses', [AdminTopCampusController::class, 'publicList']);
+Route::get('news', [NewsController::class, 'index']);
+Route::get('news/{slug}', [NewsController::class, 'show']);
 
 // Live Chat (Pengguna login maupun guest)
 Route::prefix('live-chat')->group(function () {
@@ -154,6 +158,7 @@ Route::middleware('auth:api')->group(function () {
         Route::apiResource('testimonials', TestimonialController::class);
         Route::apiResource('features', FeatureController::class);
         Route::apiResource('stats', StatController::class);
+        Route::apiResource('news', AdminNewsController::class);
         Route::post('upload/thumbnail', [UploadController::class, 'uploadThumbnail']);
         Route::post('upload/document', [UploadController::class, 'uploadDocument']);
 
