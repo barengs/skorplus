@@ -166,5 +166,41 @@ class AdminStudentReportExamScoreTest extends TestCase
             ->assertJsonPath('session.score', 92)
             ->assertJsonPath('session.total_score', 643)
             ->assertJsonPath('session.max_score', 700);
+
+        $utbkEvaluation = $reportResponse->json('utbk_evaluation');
+        $this->assertNotNull($utbkEvaluation);
+        $this->assertTrue($utbkEvaluation['has_data']);
+        $this->assertSame(728, $utbkEvaluation['predicted_utbk_score']);
+        $this->assertSame(765, $utbkEvaluation['highest_utbk_score']);
+        $this->assertSame(765, $utbkEvaluation['latest_utbk_score']);
+        $this->assertSame(92, $utbkEvaluation['last_cbt_score']);
+        $this->assertSame('mastered', $utbkEvaluation['follow_up']['status_key']);
+        $this->assertSame('Siap Top PTN (Mastered)', $utbkEvaluation['follow_up']['status_label']);
+        $this->assertNotEmpty($utbkEvaluation['follow_up']['action_title']);
+        $this->assertNotEmpty($utbkEvaluation['follow_up']['action_detail']);
+    }
+
+    public function test_student_report_handles_empty_utbk_evaluation_gracefully(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $token = auth('api')->login($admin);
+
+        $student = User::factory()->create(['name' => 'Siswa Baru']);
+        $student->assignRole('siswa');
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/admin/users/{$student->id}/report");
+
+        $response->assertOk()
+            ->assertJsonPath('utbk_evaluation.has_data', false)
+            ->assertJsonPath('utbk_evaluation.predicted_utbk_score', null)
+            ->assertJsonPath('utbk_evaluation.highest_utbk_score', null)
+            ->assertJsonPath('utbk_evaluation.theta', null)
+            ->assertJsonPath('utbk_evaluation.bkt_mastery_percentage', null)
+            ->assertJsonPath('utbk_evaluation.bkt_status_label', 'Belum Ada Kuis')
+            ->assertJsonPath('utbk_evaluation.subtest_scores', [])
+            ->assertJsonPath('utbk_evaluation.follow_up.status_key', 'belum_mulai')
+            ->assertJsonPath('utbk_evaluation.follow_up.status_label', 'Belum Ada Aktivitas');
     }
 }
