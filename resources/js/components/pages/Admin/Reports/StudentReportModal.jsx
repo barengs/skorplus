@@ -81,7 +81,38 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
     exam_history = [],
     learning_progress = [],
     bkt_analytics = {},
+    irt_analytics = {},
+    utbk_evaluation = null,
   } = report;
+
+  const utbkEval = utbk_evaluation || {
+    has_data: (exam_history.length > 0 || (irt_analytics?.total_sessions || 0) > 0),
+    predicted_utbk_score: (exam_history.length > 0 && summary.predicted_utbk_score > 0) ? summary.predicted_utbk_score : null,
+    highest_utbk_score: (exam_history.length > 0 && irt_analytics?.highest_utbk_score > 0) ? irt_analytics.highest_utbk_score : null,
+    latest_utbk_score: (exam_history.length > 0 && irt_analytics?.latest_utbk_score > 0) ? irt_analytics.latest_utbk_score : null,
+    last_cbt_score: exam_history[0]?.score ?? null,
+    last_cbt_title: exam_history[0]?.title ?? null,
+    theta: exam_history.length > 0 ? (irt_analytics?.avg_theta ?? summary.avg_theta ?? null) : null,
+    ability_tier: irt_analytics?.ability_tier || summary.ability_tier || {},
+    total_sessions: exam_history.length,
+    bkt_mastery_percentage: (bkt_analytics?.modules?.length > 0) ? (bkt_analytics?.overall_mastery_percentage ?? summary.bkt_mastery_percentage ?? null) : null,
+    bkt_status_label: (bkt_analytics?.modules?.length > 0) ? 'Terekam' : 'Belum Ada Kuis',
+    weak_subtest: exam_history[0]?.weak_subtests?.[0] ?? null,
+    strong_subtest: exam_history[0]?.correct_subtests?.[0] ?? null,
+    weak_topic: bkt_analytics?.needs_attention?.[0] ?? null,
+    subtest_scores: irt_analytics?.subtest_radar || [],
+    follow_up: {
+      status_key: exam_history.length > 0 ? 'kompetitif' : 'belum_mulai',
+      status_label: exam_history.length > 0 ? 'Kompetitif (Siap Seleksi)' : 'Belum Ada Aktivitas',
+      badge_color: exam_history.length > 0 ? 'blue' : 'slate',
+      action_title: exam_history.length > 0 ? 'Simulasi Tryout Berwaktu & Target Skor' : 'Kirim Pengingat Memulai Belajar',
+      action_detail: exam_history.length > 0
+        ? 'Pertahankan konsistensi latihan soal dan evaluasi subtes secara berkala.'
+        : 'Siswa belum memulai pengerjaan tryout CBT atau materi e-learning.',
+    },
+  };
+  const utbkFollowUp = utbkEval.follow_up || {};
+  const utbkSubtests = Array.isArray(utbkEval.subtest_scores) ? utbkEval.subtest_scores : [];
 
   // Render detail pengerjaan ujian CBT
   if (selectedSessionId && sessionDetail) {
@@ -364,9 +395,9 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
               </div>
            </div>
 
-           {/* Section 2: Kompetensi & Akurasi Subtest */}
+           {/* Section I: Kompetensi & Akurasi Subtest */}
            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 mb-4 text-lg">Analisis Kompetensi & Akurasi Subtest</h3>
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 mb-4 text-lg">I. Analisis Kompetensi &amp; Akurasi Subtest</h3>
               {subtest_stats.length > 0 ? (
                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                     {subtest_stats.map((st, i) => (
@@ -393,9 +424,9 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
               )}
            </div>
 
-           {/* Section 3: Riwayat CBT */}
+           {/* Section II: Riwayat CBT */}
            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 mb-4 text-lg">Riwayat Ujian (CBT Tryout)</h3>
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 mb-4 text-lg">II. Riwayat Ujian (CBT Tryout)</h3>
               {exam_history.length > 0 ? (
                  <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm border-collapse min-w-[700px]">
@@ -438,9 +469,9 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
               )}
            </div>
 
-           {/* Section 4: Laporan E-Learning */}
+           {/* Section III: Laporan E-Learning */}
            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 mb-4 text-lg">Progres Kelas & E-Learning</h3>
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 mb-4 text-lg">III. Progres Kelas &amp; E-Learning</h3>
               {learning_progress.length > 0 ? (
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {learning_progress.map(lp => (
@@ -458,6 +489,199 @@ export default function StudentReportModal({ userId, onClose, apiEndpoint = null
                  </div>
               ) : (
                  <div className="text-center py-6 text-sm text-slate-500 bg-slate-50 dark:bg-slate-800/30 rounded-xl">Belum ada kelas E-Learning yang diikuti.</div>
+              )}
+           </div>
+
+           {/* Section IV: Hasil Evaluasi UTBK */}
+           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+                 <div>
+                    <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg">IV. Hasil Evaluasi UTBK</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                       Analisis Berbasis Item Response Theory (IRT) &amp; Bayesian Knowledge Tracing (BKT)
+                    </p>
+                 </div>
+                 <Badge color="blue" className="text-[11px] font-bold px-2.5 py-1 w-fit">
+                    IRT &amp; BKT
+                 </Badge>
+              </div>
+
+              {(utbkEval.has_data || utbkEval.bkt_mastery_percentage !== null) ? (
+                 <>
+                    {/* Mini KPI Evaluasi UTBK */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                       <div className="p-4 rounded-xl border border-indigo-200/80 dark:border-indigo-900/50 bg-indigo-50/50 dark:bg-indigo-950/20 text-center">
+                          <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
+                             {utbkEval.predicted_utbk_score ? `${utbkEval.predicted_utbk_score} pts` : '-'}
+                          </div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-1">
+                             Prediksi UTBK (IRT)
+                          </div>
+                          {utbkEval.highest_utbk_score > 0 && (
+                             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                Tertinggi: {utbkEval.highest_utbk_score} pts
+                             </div>
+                          )}
+                       </div>
+
+                       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-center">
+                          <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
+                             {utbkEval.theta !== null && utbkEval.theta !== undefined
+                                ? `${utbkEval.theta > 0 ? '+' : ''}${utbkEval.theta}`
+                                : '-'}
+                          </div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-1">
+                             Kemampuan Laten (θ)
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" title={utbkEval.ability_tier?.label}>
+                             {utbkEval.ability_tier?.label || '-'}
+                          </div>
+                       </div>
+
+                       <div className="p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 text-center">
+                          <div className={`text-2xl font-black ${utbkEval.bkt_mastery_percentage !== null && utbkEval.bkt_mastery_percentage >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                             {utbkEval.bkt_mastery_percentage !== null && utbkEval.bkt_mastery_percentage !== undefined
+                                ? `${utbkEval.bkt_mastery_percentage}%`
+                                : '-'}
+                          </div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-1">
+                             Penguasaan Materi (BKT)
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                             {utbkEval.bkt_status_label || 'Belum Ada Kuis'}
+                          </div>
+                       </div>
+
+                       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col items-center justify-center text-center">
+                          <Badge color={utbkFollowUp.badge_color || 'slate'} className="text-xs font-bold px-2.5 py-1">
+                             {utbkFollowUp.status_label || 'Belum Ada Aktivitas'}
+                          </Badge>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-2">
+                             Klasifikasi Kesiapan
+                          </div>
+                       </div>
+                    </div>
+
+                    {/* Tabel Ringkasan IRT/BKT & Rencana Tindak Lanjut */}
+                    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                       <table className="w-full text-left text-sm border-collapse min-w-[680px]">
+                          <thead>
+                             <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
+                                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 text-center">Prediksi UTBK (IRT)</th>
+                                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 text-center">BKT Mastery</th>
+                                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-slate-500">Klasifikasi Kesiapan</th>
+                                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-slate-500">Rekomendasi Tindak Lanjut</th>
+                             </tr>
+                          </thead>
+                          <tbody>
+                             <tr>
+                                <td className="py-4 px-4 text-center align-top">
+                                   {utbkEval.predicted_utbk_score ? (
+                                      <div>
+                                         <div className="font-black text-base text-indigo-600 dark:text-indigo-400">
+                                            {utbkEval.predicted_utbk_score} pts
+                                         </div>
+                                         <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                            CBT: {utbkEval.last_cbt_score ?? '-'} pts {utbkEval.theta !== null && utbkEval.theta !== undefined ? `(θ ${utbkEval.theta > 0 ? '+' : ''}${utbkEval.theta})` : ''}
+                                         </div>
+                                         {utbkEval.weak_subtest && (
+                                            <div className="text-[11px] text-rose-600 dark:text-rose-400 font-medium mt-1">
+                                               ⚠️ {utbkEval.weak_subtest}
+                                            </div>
+                                         )}
+                                      </div>
+                                   ) : (
+                                      <span className="text-xs text-slate-400 italic">Belum ada tes</span>
+                                   )}
+                                </td>
+                                <td className="py-4 px-4 text-center align-top">
+                                   {utbkEval.bkt_mastery_percentage !== null && utbkEval.bkt_mastery_percentage !== undefined ? (
+                                      <div>
+                                         <div className={`font-black text-base ${utbkEval.bkt_mastery_percentage >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                                            {utbkEval.bkt_mastery_percentage}%
+                                         </div>
+                                         <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                            {utbkEval.bkt_status_label || 'Terekam'}
+                                         </div>
+                                         {utbkEval.weak_topic && (
+                                            <div className="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-1">
+                                               ⚠️ {utbkEval.weak_topic}
+                                            </div>
+                                         )}
+                                      </div>
+                                   ) : (
+                                      <span className="text-xs text-slate-400 italic">Belum ada kuis</span>
+                                   )}
+                                </td>
+                                <td className="py-4 px-4 align-top">
+                                   <Badge color={utbkFollowUp.badge_color || 'slate'} className="text-xs font-bold">
+                                      {utbkFollowUp.status_label || 'Belum Ada Aktivitas'}
+                                   </Badge>
+                                   {utbkEval.strong_subtest && (
+                                      <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-2">
+                                         ✓ Unggul: {utbkEval.strong_subtest}
+                                      </div>
+                                   )}
+                                </td>
+                                <td className="py-4 px-4 align-top max-w-sm">
+                                   <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                      {utbkFollowUp.action_title || 'Tindak Lanjut Belajar'}
+                                   </div>
+                                   <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mt-1">
+                                      {utbkFollowUp.action_detail || '-'}
+                                   </div>
+                                </td>
+                             </tr>
+                          </tbody>
+                       </table>
+                    </div>
+
+                    {/* Rincian Skor IRT per Subtes UTBK */}
+                    {utbkSubtests.length > 0 && (
+                       <div className="space-y-3 pt-1">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                             Pemetaan Skor UTBK (IRT) per Subtes
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                             {utbkSubtests.map((st, idx) => {
+                                const score = Number(st.predicted_score || 0);
+                                const barPct = Math.max(0, Math.min(100, ((score - 200) / 800) * 100));
+                                return (
+                                   <div key={idx} className="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 space-y-2">
+                                      <div className="flex items-start justify-between gap-2">
+                                         <span className="text-xs font-bold text-slate-800 dark:text-slate-200 line-clamp-2">{st.subtest}</span>
+                                         <span className={`text-sm font-black shrink-0 ${score >= 650 ? 'text-emerald-600 dark:text-emerald-400' : (score >= 500 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600 dark:text-rose-400')}`}>
+                                            {score}
+                                         </span>
+                                      </div>
+                                      <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                                         <div
+                                            className={`h-full rounded-full ${score >= 650 ? 'bg-emerald-500' : (score >= 500 ? 'bg-indigo-500' : 'bg-rose-500')}`}
+                                            style={{ width: `${barPct}%` }}
+                                         />
+                                      </div>
+                                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                                         <span>θ {Number(st.theta) > 0 ? '+' : ''}{st.theta ?? 0}</span>
+                                         {st.accuracy !== null && st.accuracy !== undefined && (
+                                            <span>Akurasi: {st.accuracy}%</span>
+                                         )}
+                                      </div>
+                                   </div>
+                                );
+                             })}
+                          </div>
+                       </div>
+                    )}
+                 </>
+              ) : (
+                 <div className="text-center py-8 px-4 bg-slate-50 dark:bg-slate-800/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                       Belum ada data evaluasi UTBK untuk siswa ini.
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                       {utbkFollowUp.action_detail || 'Siswa perlu menyelesaikan minimal satu sesi tryout CBT untuk menampilkan prediksi skor UTBK (IRT) dan klasifikasi kesiapan.'}
+                    </p>
+                 </div>
               )}
            </div>
 
